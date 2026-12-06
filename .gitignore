@@ -1,0 +1,11 @@
+# Android / Gradle build output
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+
+# Game data and shader packages must never be committed
+assets/game/
+*.xex
+*.iso
+*.dslib

@@ -1,0 +1,36 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'io.github.inurasi.minininjas'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'io.github.inurasi.minininjas'
+        // Android 10 (API 29) is the minimum used by the MarathonRecomp-Android reference port.
+        minSdk 29
+        targetSdk 34
+        versionCode 1
+        versionName '0.1.0-dev'
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+
+    testOptions {
+        unitTests.returnDefaultValues = true
+    }
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+}

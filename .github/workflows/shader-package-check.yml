@@ -43,6 +43,10 @@ jobs:
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/shaders"
-          unzip -l mini-ninjas-runtime.zip
           mkdir -p extracted && unzip -q -o mini-ninjas-runtime.zip -d extracted
-          find extracted -type f -exec sha256sum {} \; | sort -k2
+          # Annotations are readable via the API when job logs are not; pack into few lines.
+          LIST=$(cd extracted && find . -type f -printf '%s %p\n' | sort -k2 | sed 's/^/size /' )
+          HASHES=$(cd extracted && find . -type f -exec sha256sum {} \; | sort -k2 | sed 's/  / /')
+          echo "::notice title=archive-list::$(echo "$LIST" | paste -sd'|' | sed 's/|/%0A/g')"
+          echo "::notice title=archive-hashes::$(echo "$HASHES" | paste -sd'|' | sed 's/|/%0A/g')"
+          echo "::notice title=archive-count::$(find extracted -type f | wc -l) files"

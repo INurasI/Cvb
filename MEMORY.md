@@ -237,7 +237,8 @@ Decisions / Решения:
 
 ### 2026-12-06 — session 3 (owner: never make test APKs; asked about putting the Google Drive link into YAML)
 - [x] Removed the APK build step and the APK artifact upload from `android-build.yml`. CI runs JVM unit tests only.
-- [x] Deleted earlier test-APK artifacts (`mini-ninjas-android-debug`) from previous CI runs.
+- [ ] Earlier test-APK artifacts `mini-ninjas-android-debug` (runs 47629783232, 47630768828) still exist: the sandbox token got HTTP 403 on artifact delete. **Owner action:** delete them in GitHub → Actions → run → Artifacts, or they expire automatically.
+- [x] CI after the change: run `47633259930` — unit tests passed, no APK built.
 - [x] Answered: a Drive file link is not a credential, but the file is private; the CI runner cannot download it without
       Google credentials. Recommended path: owner uploads `default.xex` to a private GitHub Release of this repo (CI uses GITHUB_TOKEN).
       Alternative: a Google service account stored in a GitHub Secret, with the file shared to that account.

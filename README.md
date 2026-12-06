@@ -19,6 +19,7 @@ What is in the repository now:
     graphics API **Vulkan** (default) or **OpenGL ES** (not implemented yet); FPS counter on/off;
   - writes `minininjas.toml` (`minininjas_fps_limit`, `minininjas_render_scale`, `minininjas_renderer`, `minininjas_show_fps`).
 - `.github/workflows/android-build.yml` — JVM unit tests and a debug APK.
+- `docs/OPTIMIZATIONS.md` — tuning settings copied from MarathonRecomp-Android and mini-ninjas-nx, with sources and status.
 
 What is **not** in the repository: game files, ISO, shader packages, the native runtime, the Vulkan
 renderer and the OpenGL ES renderer. The owner's game files stay outside git.
@@ -42,6 +43,7 @@ Measured FPS on real devices: **none yet.** Recommended settings are starting po
     счётчик FPS вкл/выкл;
   - сохраняет `minininjas.toml` (`minininjas_fps_limit`, `minininjas_render_scale`, `minininjas_renderer`, `minininjas_show_fps`).
 - `.github/workflows/android-build.yml` — JVM-тесты и debug APK.
+- `docs/OPTIMIZATIONS.md` — настройки оптимизации, скопированные из MarathonRecomp-Android и mini-ninjas-nx, с источниками и статусом.
 
 Чего в репозитории **нет**: игровых файлов, ISO, shader-пакетов, нативного рантайма, Vulkan- и OpenGL ES-рендерера.
 Файлы игры владельца остаются вне git.

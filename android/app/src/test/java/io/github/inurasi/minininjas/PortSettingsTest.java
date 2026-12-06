@@ -50,6 +50,16 @@ public class PortSettingsTest {
     }
 
     @Test
+    public void tuningDefaultsMatchReferenceDefaults() {
+        String toml = MiniNinjasToml.render(PortSettings.recommendedFor(null));
+        assertTrue(toml.contains("minininjas_worker_wait = true\n"));
+        assertTrue(toml.contains("minininjas_local_regs = true\n"));
+        assertTrue(toml.contains("minininjas_native_ramp = false\n"));
+        assertTrue(toml.contains("minininjas_precise_frame_limiter = false\n"));
+        assertTrue(toml.contains("minininjas_mali_workarounds = \"auto\"\n"));
+    }
+
+    @Test
     public void renderScaleValuesAreTheThreeOffered() {
         assertEquals(100, PortSettings.RenderScale.PERCENT_100.percent);
         assertEquals(85, PortSettings.RenderScale.PERCENT_85.percent);

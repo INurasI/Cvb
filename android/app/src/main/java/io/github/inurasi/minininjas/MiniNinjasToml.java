@@ -30,6 +30,36 @@ public final class MiniNinjasToml {
         b.append("\n");
         b.append("# On-screen FPS counter.\n");
         b.append("minininjas_show_fps = ").append(s.showFpsCounter).append('\n');
+        b.append(TUNING);
         return b.toString();
     }
+
+    /**
+     * Tuning defaults copied from reference ports. Sources and reasons: docs/OPTIMIZATIONS.md.
+     * Values follow the reference defaults; experiments that are off by default stay off.
+     */
+    static final String TUNING =
+            "\n"
+            + "# --- Tuning copied from reference ports (docs/OPTIMIZATIONS.md) ---\n"
+            + "# mini-ninjas-nx: audio workers sleep instead of spinning.\n"
+            + "minininjas_worker_wait = true\n"
+            + "# mini-ninjas-nx: registers kept in host registers in hot routines.\n"
+            + "minininjas_local_regs = true\n"
+            + "# mini-ninjas-nx: grass shader alpha test before colour work.\n"
+            + "minininjas_foliage_fast_alpha = true\n"
+            + "# mini-ninjas-nx: NEON routine shipped off (it was slower in their test).\n"
+            + "minininjas_native_ramp = false\n"
+            + "# MarathonRecomp-Android: pin game threads to big cores when little cores exist.\n"
+            + "minininjas_thread_affinity = true\n"
+            + "minininjas_thread_affinity_main_render = true\n"
+            + "# MarathonRecomp-Android experiment: off by default.\n"
+            + "minininjas_precise_frame_limiter = false\n"
+            + "# MarathonRecomp-Android: disk caches and Vulkan features on by default.\n"
+            + "minininjas_pipeline_cache = true\n"
+            + "minininjas_texture_cache = true\n"
+            + "minininjas_performance_hint = true\n"
+            + "minininjas_render_pass_optimizations = true\n"
+            + "minininjas_prerotation = true\n"
+            + "# \"auto\" = Mali workarounds on for Mali GPUs. true / false forces them.\n"
+            + "minininjas_mali_workarounds = \"auto\"\n";
 }

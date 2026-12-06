@@ -190,6 +190,17 @@ Decisions / Решения:
 
 ---
 
+### 2026-12-06 — session 2 (owner re-sent the default.xex link; asked to copy tuning from other ports)
+- [x] Owner confirmed: copying optimisation settings from other ports is a good, reliable idea.
+- [x] Re-checked default.xex: still only in Drive metadata; bytes not transferred (connector returns base64 inline, 7.7 MB too large).
+- [x] Catalogued every tuning setting of MarathonRecomp-Android (TECHNICAL.md, Configure-Android.ps1) and mini-ninjas-nx
+      (minininjas.toml, performance.md) in `docs/OPTIMIZATIONS.md`, with source, default and portability status.
+- [x] `MiniNinjasToml` now writes the copied tuning defaults (worker wait, local regs, thread pinning, caches,
+      ADPF, render-pass optimisations, prerotation, Mali workarounds = auto). Experimental switches stay off.
+- [x] Test `tuningDefaultsMatchReferenceDefaults` added.
+- [ ] CI run for this change (see §5 once recorded).
+- Not copied on purpose: deko3d-only keys (`deko_partial_submit_draws`, `deko_msaa_minimo_pitch_muestras`).
+
 ### Blockers right now / Текущие блокеры
 - **B1. default.xex is not in the sandbox.** Drive returns binaries inline (base64); 7.7 MB is too large for the chat.
   Fix: owner uploads it to a private GitHub Release asset (or any store the CI can read with a token).

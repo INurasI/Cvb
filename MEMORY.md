@@ -72,6 +72,13 @@ The owner's requirements (session answers, 2026-12-06):
 - [x] Run `47643368350` **green**: secret present, archive extracted with `MN_Password`, `default.xex` SHA-256 matches `2747afb1…bdce6`. Fix in `f11c8a3`: default tag/asset when the run is a push (inputs are empty there).
 - Note: the password was pasted in chat once. Treat it as exposed; change it if reused.
 
+### 2026-12-06 — session 4 (codegen in CI)
+- [x] Licence GPL-3.0 chosen (quality option); `LICENSE`, `THIRD_PARTY_NOTICES.md` added.
+- [x] `.github/workflows/codegen.yml`: verified `default.xex` (SHA-256 `2747afb1…bdce6`) from release `game-data-v1`, pinned mini-ninjas-nx `v1.0.8` = commit `7c83f00`, upstream `tools/Dockerfile`, then `prepare-sdk.sh` (SDK `678f3ff` + 13 patches, checksummed), `build-host.sh` (host `rexglue`, Vulkan ON), `generate.sh` (codegen + coroutine patch + perf pass).
+- [x] Run `47644376711`: all steps green in 5m44s. Generated C++ stays on the runner and is not uploaded (it is derived from the game).
+- Finding: the SDK host build already enables Vulkan (`REXGLUE_USE_VULKAN=ON`). That is the most likely starting point for the Android renderer, not a full rewrite.
+- Risk: the SDK fork (`nx-mod/rexglue-sdk-nx`) and mini-ninjas-nx target Switch (libnx, deko3d). The Android runtime is not started.
+
 ## 5. Blockers / Блокеры
 
 - **B1.** Licence choice (GPL-3.0 vs re-implement). Blocks copying reference code.
@@ -84,7 +91,7 @@ The owner's requirements (session answers, 2026-12-06):
 
 1. Done: CI green (`47638314818`).
 2. Owner decisions: licence (B1), private location for `default.xex` and shader pack (B2).
-3. Codegen job in CI: build ReXGlue SDK host tools and run codegen on `default.xex` (Linux x86-64).
+3. Done: codegen job in CI (`codegen.yml`, run `47644376711`).
 4. Port the OS layer and Vulkan renderer from the reference method; connect generated code.
 5. Add OpenGL ES renderer as the second option.
 6. Then device tests; owner sends `log.txt` (FPS, GPU string, SoC) for each device.

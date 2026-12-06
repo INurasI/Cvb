@@ -1,0 +1,136 @@
+# Low-memory Android emulator pre-check on Linux (GitHub-hosted, KVM).
+#
+# Built on the standard reactivecircus/android-emulator-runner@v2 action
+# (KVM enablement as in its README). Boots an x86_64 AVD with a small RAM
+# budget, optionally installs an APK and launches it, then saves logs.
+#
+# Where the APK comes from (pick one, or leave both empty for a boot-only check):
+#   apk_url  - https:// link to the APK (e.g. a GitHub Release asset URL)
+#   apk_path - path inside this repository (keep big APKs out of git)
+# The APK is never committed and never uploaded as an artifact.
+
+name: Android emulator pre-check
+
+on:
+  workflow_dispatch:
+    inputs:
+      apk_url:
+        description: 'https:// URL of the APK to test (optional)'
+        required: false
+        default: ''
+        type: string
+      apk_path:
+        description: 'APK path inside the repository, used only when apk_url is empty (optional)'
+        required: false
+        default: ''
+        type: string
+      apk_sha256:
+        description: 'Expected SHA-256 of the APK (optional, recommended for apk_url)'
+        required: false
+        default: ''
+        type: string
+      api_level:
+        description: 'Android API level of the system image'
+        required: false
+        default: '34'
+        type: string
+      ram_size:
+        description: 'AVD RAM size (low-memory setting)'
+        required: false
+        default: '2048M'
+        type: string
+      heap_size:
+        description: 'AVD Dalvik heap size'
+        required: false
+        default: '512M'
+        type: string
+  push:
+    branches:
+      - 'arena/**'
+    paths:
+      - '.github/workflows/android-emulator-precheck.yml'
+      - '.github/scripts/emulator-precheck.sh'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: emulator-precheck-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  precheck:
+    name: Boot emulator (API ${{ inputs.api_level || '34' }}, low memory)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Enable KVM group permissions
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Resolve APK
+        id: apk
+        env:
+          APK_URL: ${{ inputs.apk_url }}
+          APK_PATH: ${{ inputs.apk_path }}
+          APK_SHA256: ${{ inputs.apk_sha256 }}
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/under-test.apk"
+
+          if [ -n "$APK_URL" ]; then
+            case "$APK_URL" in
+              https://*) ;;
+              *) echo "::error::apk_url must start with https://"; exit 1 ;;
+            esac
+            curl -fL --retry 3 --max-time 900 -o "$dest" "$APK_URL"
+          elif [ -n "$APK_PATH" ]; then
+            case "$APK_PATH" in
+              /*|*..*) echo "::error::apk_path must be a relative path inside the repository"; exit 1 ;;
+            esac
+            cp -- "$GITHUB_WORKSPACE/$APK_PATH" "$dest"
+          else
+            echo "No APK provided: running a boot-only pre-check."
+            echo "path=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [ -n "$APK_SHA256" ]; then
+            echo "$APK_SHA256  $dest" | sha256sum -c -
+          fi
+          unzip -tq "$dest"
+          unzip -l "$dest" | grep -q 'AndroidManifest.xml'
+          ls -l "$dest"
+          echo "path=$dest" >> "$GITHUB_OUTPUT"
+
+      - name: Run low-memory emulator and pre-check
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          APK_FILE: ${{ steps.apk.outputs.path }}
+        with:
+          api-level: ${{ inputs.api_level || '34' }}
+          target: default
+          arch: x86_64
+          cores: 2
+          ram-size: ${{ inputs.ram_size || '2048M' }}
+          heap-size: ${{ inputs.heap_size || '512M' }}
+          disk-size: 4G
+          emulator-boot-timeout: 900
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -no-metrics
+          script: bash .github/scripts/emulator-precheck.sh
+
+      - name: Upload pre-check logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: emulator-precheck-logs
+          path: precheck-logs/
+          if-no-files-found: ignore
+          retention-days: 7

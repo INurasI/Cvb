@@ -40,8 +40,8 @@ based on static recompilation. Requirements from the owner:
 
 | Input | Where | Status | Notes |
 |---|---|---|---|
-| `default.xex` | Google Drive `1tEBDxrMZL8MSgCSqCDxJOQsSCSvZAEfY` | **Present in Drive, NOT yet inside the sandbox** | Size **7 712 768 bytes** = exactly the supported size from mini-ninjas-nx docs. Drive md5 `45b080cfa7d75e7febc51a604b3c898f`. Required SHA-256 `2747afb17badc9832ca6fbc8d06ddb309b23205410902180b525a5373c8bdce6` (not verified yet — bytes not in sandbox). |
-| `Fpl.zip` | Drive `1SCekbUyKfGqfaLwKLmWJiv-EvT2H2EEW` (21 MB) | Partial ISO files, some folders empty | Owner: **not needed**. Ignored. |
+| `default.xex` | Google Drive (owner's file; ID kept out of the public repo) | **Present in Drive, NOT yet inside the sandbox** | Size **7 712 768 bytes** = exactly the supported size from mini-ninjas-nx docs. Drive md5 `45b080cfa7d75e7febc51a604b3c898f`. Required SHA-256 `2747afb17badc9832ca6fbc8d06ddb309b23205410902180b525a5373c8bdce6` (not verified yet — bytes not in sandbox). |
+| `Fpl.zip` | Drive (owner's file, 21 MB) | Partial ISO files, some folders empty | Owner: **not needed**. Ignored. |
 | Full ISO | — | Not found in Drive (search by name `iso`, `ninja`, `xex`, mime iso9660) and not in sandbox | Owner: **not needed**. |
 | Recompilation source | `github.com/infriker/mini-ninjas-nx` | Cloned to `/home/user/ref/mini-ninjas-nx` (outside repo, not committed) | Input for ReXGlue codegen. |
 | Shader package `minininjas_shaders.dslib` | Release asset of mini-ninjas-nx v1.0.8 (`mini-ninjas-runtime.zip`) | **BLOCKED**: release assets are served from `release-assets.githubusercontent.com`, which is **not** in the sandbox allow-list | Needed to *run* the game (not needed to build). Expected SHA-256 `9f9f3a51fce53fa3989099b1a3cb9cbdfc6141b80c215511979479a4fb5938cb`. |
@@ -250,3 +250,10 @@ Decisions / Решения:
 - [x] The "no game files in git" rule is the agent's own rule (this file §6, `.gitignore`), not a rule from the task. The owner may change it. Any change needs explicit owner instruction. Even then, git history keeps a pushed file after deletion.
 - [ ] Owner decision needed: (a) make this repo private, (b) keep it public and use a separate private repo or Drive service account for `default.xex`.
 - Unchanged blocker: `default.xex` cannot be transferred into the sandbox (connector returns base64 inline; 7.7 MB is too large).
+
+### 2026-12-06 — session 5 (owner: "the link is already public, I just keep it")
+- [x] Drive permissions checked: `default.xex` has `anyone` / `reader` (link sharing ON, discovery OFF). Anyone with the link can download it.
+- [x] Owner decided to keep the link as it is. The agent does not change Drive sharing or repository visibility without an explicit instruction.
+- [x] Drive file IDs removed from `MEMORY.md`, because the repository is public and an ID with open sharing is effectively the link.
+- [x] The Drive link is NOT written into any YAML, script or doc in this repository.
+- Open risk (owner informed): a public repository plus a link-shared game file. Recommended fix remains: make the repo private, or use a service account with the file restricted.

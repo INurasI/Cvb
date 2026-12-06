@@ -125,3 +125,14 @@ The owner's requirements (session answers, 2026-12-06):
 - Lesson: the pinned clean SDK lacks some hooks that upstream adds via Switch patches (`rexglue-nx.patch`). Any upstream API used on Android must be checked against the clean SDK, not assumed.
 - Lesson: `gh run list` filtered by a name must match the workflow `name:` field. A name change breaks it. Filter by `headSha` and check the workflow name.
 - Open: the APK is NOT uploaded. It contains game-derived native code (`libmain.so`). Only the user can decide on a protected channel (see Task). Not run on a device. Game files (`default.xex`, shaders) are not yet in the APK path. The FPS/GPU UI, 30/60 FPS and render scale are not wired to the native build.
+
+### Session 7, later: ISO in place / сессия 7, позже: ISO на месте
+
+- Decision (user, 2026-12-06): the player picks the game disc image (ISO) on the device; the app reads it in place through a `content://` URI (SAF), never copies it. The APK does NOT contain `default.zip` any more (the earlier "encrypted archive in APK" plan is dropped).
+- Decision (user): the APK ships as a zip encrypted with the MN_Password secret (AES-256), as the prerelease asset `mini-ninjas-android-debug.zip` of release `game-build-v1` (uploaded with `--clobber` on each successful build).
+- SDK patch: `DiscImageDevice` maps `content://` via `OpenForAndroidContentUri`; `Runtime::SetupVfs` mounts a disc image (file or URI) as GDFX at `\Device\Harddisk0\Partition1` (game:/d:), read-only.
+- Game patch: `OnConfigurePaths` reads `MININJAS_GAME_IMAGE` (image) and `MININJAS_GAME_ROOT` (writable app folder for user data, cache and `minininjas.toml`).
+- Launcher: "Choose game disc image (ISO)" via ACTION_OPEN_DOCUMENT, persistable read permission, URI passed to `MiniNinjasActivity` as an intent extra.
+- Verified in CI: run `47665068469` on `c30b32c`: `build exit=0`, `[889/890]`, `failed targets: none`, encrypted zip uploaded.
+- Not verified: on a device (ISO read, boot, rendering). Not done: in-game FPS counter, 30/60 FPS limiter, render scale and renderer switch are not implemented natively (the `minininjas_*` keys from `MiniNinjasToml` have no native cvars yet, except the four tuning cvars in `main.cpp`), GPU/CPU info is only in the launcher, optimisation settings from MarathonRecomp-Android are not wired.
+- Risk: the native code is generated from `default.xex` SHA-256 `2747afb1…`. A different disc revision can crash silently. A check of the ISO's `default.xex` is not implemented yet.

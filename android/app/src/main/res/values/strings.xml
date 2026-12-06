@@ -21,6 +21,11 @@
     <string name="save_button">Save minininjas.toml</string>
     <string name="play_button">Play</string>
     <string name="play_failed">Cannot start the game: %1$s</string>
+    <string name="choose_iso_button">Choose game disc image (ISO)</string>
+    <string name="iso_not_chosen">No game disc image chosen.</string>
+    <string name="iso_chosen">Game disc image: %1$s</string>
+    <string name="iso_required">Choose the game disc image (ISO) first.</string>
+    <string name="iso_permission_failed">Cannot keep access to the disc image: %1$s</string>
     <string name="saved_to">Saved: %1$s</string>
     <string name="save_failed">Could not save: %1$s</string>
     <string name="recommendation_note">Recommendation is based on the GPU tier. It is not a measured FPS result.</string>

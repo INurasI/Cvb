@@ -1,8 +1,9 @@
 # Android port, game build: generate the Mini Ninjas translation (same pinned steps as codegen.yml),
 # build libmain.so for arm64-v8a against the patched ReXGlue SDK, and assemble the debug APK with
-# SDL3's activity (SDL Java taken from the pinned SDK). Game data, generated C++, libmain.so and the
-# APK stay on the runner: they are derived from the game and are NOT uploaded. Only diagnostics are
-# reported, as annotations.
+# SDL3's activity (SDL Java taken from the pinned SDK). The game disc is NOT in the APK: the player
+# picks it on the device. Generated C++ and libmain.so stay on the runner. The APK, which contains
+# game-derived code, is published only as a zip encrypted with the MN_Password secret (AES-256), as a
+# prerelease asset of the game-build-v1 release. Only diagnostics are reported, as annotations.
 
 name: Android game build probe
 
@@ -27,6 +28,9 @@ jobs:
     name: Generate translation and compile for android arm64-v8a
     runs-on: ubuntu-24.04
     timeout-minutes: 350
+    permissions:
+      # Only the publish step writes (the encrypted APK release asset).
+      contents: write
 
     env:
       MNX_REPO: https://github.com/infriker/mini-ninjas-nx.git
@@ -165,7 +169,7 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Build debug APK (not uploaded)
+      - name: Build debug APK
         if: success()
         working-directory: android
         run: |
@@ -174,7 +178,34 @@ jobs:
           gradle --no-daemon --console=plain :app:assembleDebug > "$RUNNER_TEMP/gradle.log" 2>&1 || { tail -40 "$RUNNER_TEMP/gradle.log"; exit 1; }
           apk="$(find app/build/outputs/apk/debug -name '*.apk' | head -n1)"
           test -n "$apk"
-          echo "APK built: $(stat -c %s "$apk") bytes (not uploaded)"
+          echo "APK built: $(stat -c %s "$apk") bytes"
+
+      - name: Publish the APK as an AES-256 encrypted zip (prerelease game-build-v1)
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MN_PASSWORD: ${{ secrets.MN_Password }}
+          TAG: game-build-v1
+        run: |
+          set -euo pipefail
+          if [ -z "$MN_PASSWORD" ]; then
+            echo "::error::Secret MN_Password is missing or empty in this repository."
+            exit 1
+          fi
+          sudo apt-get update -q >/dev/null
+          sudo apt-get install -y -q p7zip-full >/dev/null
+          apk="$(find "$GITHUB_WORKSPACE/android/app/build/outputs/apk/debug" -name '*.apk' | head -n1)"
+          test -n "$apk"
+          out="$RUNNER_TEMP/mini-ninjas-android-debug.zip"
+          (cd "$(dirname "$apk")" && 7z a -tzip -mem=AES256 -mx=5 -p"$MN_PASSWORD" "$out" "$(basename "$apk")" >/dev/null)
+          7z t -p"$MN_PASSWORD" "$out" >/dev/null
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --prerelease --target "$GITHUB_SHA" \
+              --title "Game build (encrypted APK)" \
+              --notes "Debug APK of the Android port, as a zip encrypted with the archive password. The game disc is not included; the player picks it on the device."
+          fi
+          gh release upload "$TAG" "$out" --repo "$GITHUB_REPOSITORY" --clobber
+          echo "::notice title=release::$TAG: encrypted APK zip uploaded ($(stat -c %s "$out") bytes)"
 
       - name: Remove game-derived outputs from the runner
         if: always()

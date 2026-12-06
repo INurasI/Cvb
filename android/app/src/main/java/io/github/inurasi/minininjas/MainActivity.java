@@ -3,7 +3,10 @@ package io.github.inurasi.minininjas;
 import android.annotation.SuppressLint;
 import android.app.ActivityManager;
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
 import android.content.SharedPreferences;
+import android.database.Cursor;
 import android.content.pm.FeatureInfo;
 import android.content.pm.PackageManager;
 import android.opengl.EGL14;
@@ -15,7 +18,9 @@ import android.opengl.GLES20;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
+import android.net.Uri;
 import android.os.Looper;
+import android.provider.OpenableColumns;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.LinearLayout;
@@ -44,6 +49,12 @@ public class MainActivity extends Activity {
     private static final String KEY_SCALE = "render_scale";
     private static final String KEY_RENDERER = "renderer";
     private static final String KEY_SHOW_FPS = "show_fps";
+    private static final String KEY_GAME_IMAGE = "game_image_uri";
+    private static final String KEY_GAME_IMAGE_NAME = "game_image_name";
+
+    /** Intent extra with the chosen disc image (content:// URI) for MiniNinjasActivity. */
+    static final String EXTRA_GAME_IMAGE = "io.github.inurasi.minininjas.GAME_IMAGE";
+    private static final int REQUEST_PICK_IMAGE = 41;
 
     private static final int ID_FPS_30 = 1;
     private static final int ID_FPS_60 = 2;
@@ -61,6 +72,7 @@ public class MainActivity extends Activity {
     private RadioGroup scaleGroup;
     private RadioGroup rendererGroup;
     private CheckBox fpsCounterBox;
+    private TextView isoText;
     private GpuProfile gpu;
 
     @Override
@@ -139,6 +151,14 @@ public class MainActivity extends Activity {
         save.setText(R.string.save_button);
         save.setOnClickListener(v -> saveSettings());
         root.addView(save);
+
+        isoText = new TextView(this);
+        root.addView(isoText);
+        Button chooseIso = new Button(this);
+        chooseIso.setText(R.string.choose_iso_button);
+        chooseIso.setOnClickListener(v -> pickGameImage());
+        root.addView(chooseIso);
+        refreshIsoText();
 
         Button play = new Button(this);
         play.setText(R.string.play_button);
@@ -234,12 +254,70 @@ public class MainActivity extends Activity {
 
     private void launchGame() {
         saveSettings();
+        String image = prefs.getString(KEY_GAME_IMAGE, "");
+        if (image.isEmpty()) {
+            Toast.makeText(this, R.string.iso_required, Toast.LENGTH_LONG).show();
+            return;
+        }
         try {
-            startActivity(new android.content.Intent()
-                    .setClassName(getPackageName(), getPackageName() + ".MiniNinjasActivity"));
-        } catch (android.content.ActivityNotFoundException e) {
+            startActivity(new Intent()
+                    .setClassName(getPackageName(), getPackageName() + ".MiniNinjasActivity")
+                    .putExtra(EXTRA_GAME_IMAGE, image));
+        } catch (ActivityNotFoundException e) {
             Toast.makeText(this, getString(R.string.play_failed, e.getMessage()), Toast.LENGTH_LONG).show();
         }
+    }
+
+    // ---- game disc image ---------------------------------------------------------------------
+
+    /** The disc image is read in place: the user picks it, and it is never copied into app storage. */
+    private void pickGameImage() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        intent.putExtra(Intent.EXTRA_MIME_TYPES,
+                new String[] { "application/x-iso9660-image", "application/octet-stream" });
+        startActivityForResult(intent, REQUEST_PICK_IMAGE);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQUEST_PICK_IMAGE || resultCode != RESULT_OK || data == null || data.getData() == null) {
+            return;
+        }
+        Uri uri = data.getData();
+        try {
+            // Keep read access across restarts: the game reads the image on every launch.
+            getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        } catch (SecurityException | IllegalArgumentException e) {
+            Toast.makeText(this, getString(R.string.iso_permission_failed, e.getMessage()), Toast.LENGTH_LONG).show();
+            return;
+        }
+        prefs.edit()
+                .putString(KEY_GAME_IMAGE, uri.toString())
+                .putString(KEY_GAME_IMAGE_NAME, displayName(uri))
+                .apply();
+        refreshIsoText();
+    }
+
+    private String displayName(Uri uri) {
+        try (Cursor cursor = getContentResolver().query(uri,
+                new String[] { OpenableColumns.DISPLAY_NAME }, null, null, null)) {
+            if (cursor != null && cursor.moveToFirst()) {
+                String name = cursor.getString(0);
+                if (name != null && !name.isEmpty()) return name;
+            }
+        } catch (RuntimeException ignored) {
+            // Fall through to the last path segment.
+        }
+        String last = uri.getLastPathSegment();
+        return last != null ? last : uri.toString();
+    }
+
+    private void refreshIsoText() {
+        String name = prefs.getString(KEY_GAME_IMAGE_NAME, "");
+        isoText.setText(name.isEmpty() ? getString(R.string.iso_not_chosen) : getString(R.string.iso_chosen, name));
     }
 
     private void saveSettings() {

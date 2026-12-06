@@ -440,6 +440,41 @@ index 5d26022..b2d4111 100644
          auto native_mutex = static_cast<pthread_mutex_t*>(handles[i]->mutex_.native_handle());
          int result = pthread_mutex_trylock(native_mutex);
          if (result == 0 || result == EOWNERDEAD) {
+diff --git a/src/filesystem/devices/disc_image_device.cpp b/src/filesystem/devices/disc_image_device.cpp
+index 9d47734..e488a13 100644
+--- a/src/filesystem/devices/disc_image_device.cpp
++++ b/src/filesystem/devices/disc_image_device.cpp
+@@ -10,11 +10,13 @@
+  */
+ 
+ #include <rex/filesystem/devices/disc_image_device.h>
++#include <rex/filesystem.h>
+ #include <rex/filesystem/devices/disc_image_entry.h>
+ 
+ #include <rex/literals.h>
+ #include <rex/logging.h>
+ #include <rex/math.h>
++#include <rex/platform.h>
+ #include <rex/memory.h>
+ 
+ namespace rex::filesystem {
+@@ -30,7 +32,16 @@ DiscImageDevice::DiscImageDevice(const std::string_view mount_path,
+ DiscImageDevice::~DiscImageDevice() = default;
+ 
+ bool DiscImageDevice::Initialize() {
++#if REX_PLATFORM_ANDROID
++  // A disc picked with the Storage Access Framework is a content:// URI, not a file path.
++  const std::string source = host_path_.string();
++  mmap_ = rex::filesystem::IsAndroidContentUri(source)
++              ? memory::MappedMemory::OpenForAndroidContentUri(source,
++                                                               memory::MappedMemory::Mode::kRead)
++              : memory::MappedMemory::Open(host_path_, memory::MappedMemory::Mode::kRead);
++#else
+   mmap_ = memory::MappedMemory::Open(host_path_, memory::MappedMemory::Mode::kRead);
++#endif
+   if (!mmap_) {
+     REXFS_ERROR("Disc image could not be mapped");
+     return false;
 diff --git a/src/graphics/CMakeLists.txt b/src/graphics/CMakeLists.txt
 index ea4789c..690d2ab 100644
 --- a/src/graphics/CMakeLists.txt
@@ -481,6 +516,84 @@ index 7f856b4..6235216 100644
  }  // namespace rex::system
  
  // A NRO cannot load code at run time: rexgpu-xenos is linked into the
+diff --git a/src/system/runtime.cpp b/src/system/runtime.cpp
+index c10694c..2ac81d8 100644
+--- a/src/system/runtime.cpp
++++ b/src/system/runtime.cpp
+@@ -11,6 +11,8 @@
+ 
+ #include <rex/chrono/clock.h>
+ #include <rex/cvar.h>
++#include <rex/filesystem.h>
++#include <rex/filesystem/devices/disc_image_device.h>
+ #include <rex/filesystem/devices/host_path_device.h>
+ #include <rex/filesystem/devices/null_device.h>
+ #include <rex/filesystem/vfs.h>
+@@ -297,25 +299,49 @@ bool Runtime::SetupVfs() {
+     return true;
+   }
+ 
+-  auto abs_game_root = std::filesystem::absolute(game_data_root_);
+-  if (!std::filesystem::exists(abs_game_root)) {
+-    REXSYS_ERROR("Runtime::SetupVfs: game_data_root does not exist: {}", abs_game_root.string());
+-    return false;
+-  }
++  // A disc image (an .iso/.xiso file, or a content:// URI on Android) is mounted in place as GDFX:
++  // read-only, and nothing is copied out. A folder is mounted as a host path.
++  const std::string source = game_data_root_.string();
++#if REX_PLATFORM_ANDROID
++  const bool content_uri = rex::filesystem::IsAndroidContentUri(source);
++#else
++  const bool content_uri = false;
++#endif
++  std::error_code image_ec;
++  const bool disc_image =
++      content_uri || std::filesystem::is_regular_file(game_data_root_, image_ec);
+ 
+   // Mount game_data_root as \Device\Harddisk0\Partition1
+   auto mount_path = "\\Device\\Harddisk0\\Partition1";
+-  auto device = std::make_unique<rex::filesystem::HostPathDevice>(
+-      mount_path, abs_game_root, !REXCVAR_GET(allow_game_relative_writes));
+-  if (!device->Initialize()) {
+-    REXSYS_ERROR("Runtime::SetupVfs: Failed to initialize host path device");
+-    return false;
+-  }
+-  if (!file_system_->RegisterDevice(std::move(device))) {
+-    REXSYS_ERROR("Runtime::SetupVfs: Failed to register host path device");
+-    return false;
++  if (disc_image) {
++    auto device = std::make_unique<rex::filesystem::DiscImageDevice>(mount_path, game_data_root_);
++    if (!device->Initialize()) {
++      REXSYS_ERROR("Runtime::SetupVfs: Failed to map the disc image: {}", source);
++      return false;
++    }
++    if (!file_system_->RegisterDevice(std::move(device))) {
++      REXSYS_ERROR("Runtime::SetupVfs: Failed to register the disc image device");
++      return false;
++    }
++    REXSYS_DEBUG("  Mounted disc image {} at {}", source, mount_path);
++  } else {
++    auto abs_game_root = std::filesystem::absolute(game_data_root_);
++    if (!std::filesystem::exists(abs_game_root)) {
++      REXSYS_ERROR("Runtime::SetupVfs: game_data_root does not exist: {}", abs_game_root.string());
++      return false;
++    }
++    auto device = std::make_unique<rex::filesystem::HostPathDevice>(
++        mount_path, abs_game_root, !REXCVAR_GET(allow_game_relative_writes));
++    if (!device->Initialize()) {
++      REXSYS_ERROR("Runtime::SetupVfs: Failed to initialize host path device");
++      return false;
++    }
++    if (!file_system_->RegisterDevice(std::move(device))) {
++      REXSYS_ERROR("Runtime::SetupVfs: Failed to register host path device");
++      return false;
++    }
++    REXSYS_DEBUG("  Mounted {} at {}", abs_game_root.string(), mount_path);
+   }
+-  REXSYS_DEBUG("  Mounted {} at {}", abs_game_root.string(), mount_path);
+ 
+   // Register symbolic links for game: and D:
+   file_system_->RegisterSymbolicLink("game:", mount_path);
 diff --git a/src/ui/CMakeLists.txt b/src/ui/CMakeLists.txt
 index 71d6931..415bc73 100644
 --- a/src/ui/CMakeLists.txt

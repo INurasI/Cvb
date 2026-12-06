@@ -80,3 +80,4 @@ jobs:
           echo "default.xex size: $size bytes"
           echo "$EXPECTED  $xex" | sha256sum -c -
           echo "default.xex matches the required SHA-256."
+# Secret check re-run marker: 2026-12-06T11:02:06Z

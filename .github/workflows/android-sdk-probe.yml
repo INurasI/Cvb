@@ -50,7 +50,7 @@ jobs:
           git clone --no-checkout "$SDK_REPO" "$RUNNER_TEMP/sdk"
           git -C "$RUNNER_TEMP/sdk" checkout --detach "$SDK_COMMIT"
           git -C "$RUNNER_TEMP/sdk" submodule update --init --depth 1 --jobs 4 \
-            thirdparty/cli11 thirdparty/libmspack thirdparty/tomlplusplus \
+            thirdparty/cli11 thirdparty/libmspack thirdparty/FFmpeg thirdparty/tomlplusplus \
             thirdparty/simde thirdparty/xxHash thirdparty/spdlog thirdparty/fmt thirdparty/utfcpp \
             thirdparty/imgui thirdparty/o1heap thirdparty/inja thirdparty/sdl3 \
             thirdparty/vulkan-headers thirdparty/vulkan-memory-allocator \

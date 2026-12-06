@@ -7,6 +7,9 @@
 name: Game data check
 
 on:
+  push:
+    paths:
+      - '.github/workflows/game-data-check.yml'
   workflow_dispatch:
     inputs:
       tag:

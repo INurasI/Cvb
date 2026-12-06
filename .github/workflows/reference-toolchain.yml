@@ -119,9 +119,14 @@ jobs:
             Write-Output "build exit: $LASTEXITCODE"
             foreach ($f in @($cfg, $bld)) {
               if (Test-Path $f) {
-                Write-Output "::error::=== $(Split-Path -Leaf $f) ==="
-                Get-Content $f | Where-Object { $_.Trim() -ne '' } | Select-Object -Last 120 | ForEach-Object { Write-Output "::error::$_" }
+                Write-Output "::error::=== $(Split-Path -Leaf $f) (first 60) ==="
+                Get-Content $f | Where-Object { $_.Trim() -ne '' } | Select-Object -First 60 | ForEach-Object { Write-Output "::error::$_" }
               }
+            }
+            $cmakeErr = Join-Path $bd 'CMakeFiles\CMakeError.log'
+            if (Test-Path $cmakeErr) {
+              Write-Output "::error::=== CMakeError.log (last 80) ==="
+              Get-Content $cmakeErr | Where-Object { $_.Trim() -ne '' } | Select-Object -Last 80 | ForEach-Object { Write-Output "::error::$_" }
             }
             exit 1
           }

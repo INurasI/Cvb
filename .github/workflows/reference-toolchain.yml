@@ -117,16 +117,23 @@ jobs:
             Write-Output "configure exit: $LASTEXITCODE"
             cmd /c "cmake --build `"$bd`" --target XenonRecomp XenosRecomp file_to_c u8extract > `"$bld`" 2>&1"
             Write-Output "build exit: $LASTEXITCODE"
-            foreach ($f in @($cfg, $bld)) {
-              if (Test-Path $f) {
-                Write-Output "::error::=== $(Split-Path -Leaf $f) (first 60) ==="
-                Get-Content $f | Where-Object { $_.Trim() -ne '' } | Select-Object -First 60 | ForEach-Object { Write-Output "::error::$_" }
+            function Emit-Annotated([string[]]$lines) {
+              $buf = ''
+              foreach ($l in $lines) {
+                $esc = $l -replace '%', '%25' -replace "`r", '%0D' -replace "`n", '%0A'
+                if (($buf.Length + $esc.Length) -gt 3000) { Write-Output "::error::$buf"; $buf = '' }
+                $buf += $esc + '%0A'
               }
+              if ($buf) { Write-Output "::error::$buf" }
             }
+            $cfgLines = @(Get-Content $cfg -ErrorAction SilentlyContinue | Where-Object { $_.Trim() -ne '' })
+            Emit-Annotated ($cfgLines | Select-Object -First 90)
+            $bldLines = @(Get-Content $bld -ErrorAction SilentlyContinue | Where-Object { $_.Trim() -ne '' })
+            Emit-Annotated ($bldLines | Select-Object -Last 60)
             $cmakeErr = Join-Path $bd 'CMakeFiles\CMakeError.log'
             if (Test-Path $cmakeErr) {
-              Write-Output "::error::=== CMakeError.log (last 80) ==="
-              Get-Content $cmakeErr | Where-Object { $_.Trim() -ne '' } | Select-Object -Last 80 | ForEach-Object { Write-Output "::error::$_" }
+              $errLines = @(Get-Content $cmakeErr | Where-Object { $_.Trim() -ne '' })
+              Emit-Annotated ($errLines | Select-Object -Last 90)
             }
             exit 1
           }

@@ -49,9 +49,15 @@ jobs:
         working-directory: ${{ runner.temp }}\ref
         run: |
           $out = "$env:RUNNER_TEMP\check-env.txt"
-          & .\android\scripts\Check-Environment.ps1 *>&1 | Tee-Object -FilePath $out
-          if ($LASTEXITCODE -ne 0) {
-            Get-Content $out -Tail 60 | ForEach-Object { Write-Output "::error::$_" }
+          $code = 1
+          try {
+            & .\android\scripts\Check-Environment.ps1 *>&1 | Tee-Object -FilePath $out
+            $code = $LASTEXITCODE
+          } catch {
+            ($_ | Out-String) | Add-Content $out
+          }
+          if ($code -ne 0) {
+            Get-Content $out -Tail 80 | ForEach-Object { Write-Output "::error::$_" }
             exit 1
           }
 
@@ -60,9 +66,15 @@ jobs:
         working-directory: ${{ runner.temp }}\ref
         run: |
           $out = "$env:RUNNER_TEMP\prepare.txt"
-          & .\android\scripts\Prepare-Dependencies.ps1 *>&1 | Tee-Object -FilePath $out
-          if ($LASTEXITCODE -ne 0) {
-            Get-Content $out -Tail 60 | ForEach-Object { Write-Output "::error::$_" }
+          $code = 1
+          try {
+            & .\android\scripts\Prepare-Dependencies.ps1 *>&1 | Tee-Object -FilePath $out
+            $code = $LASTEXITCODE
+          } catch {
+            ($_ | Out-String) | Add-Content $out
+          }
+          if ($code -ne 0) {
+            Get-Content $out -Tail 80 | ForEach-Object { Write-Output "::error::$_" }
             exit 1
           }
 

@@ -106,11 +106,22 @@ jobs:
             ($_ | Out-String) | Add-Content $out
           }
           if ($code -ne 0) {
-            Get-Content $out -Tail 40 | ForEach-Object { Write-Output "::error::$_" }
-            $log = "$env:RUNNER_TEMP\ref\out\logs\host-tools-build.log"
-            if (Test-Path $log) {
-              Write-Output "::error::--- host-tools-build.log (tail) ---"
-              Get-Content $log -Tail 120 | ForEach-Object { Write-Output "::error::$_" }
+            # The reference wrapper drops native stderr lines. Re-run the same steps with full output.
+            $repo = "$env:RUNNER_TEMP\ref"
+            . (Join-Path $repo 'android\scripts\Enter-Environment.ps1') | Out-Null
+            $zlib = ((Join-Path $repo 'out\deps\zlib-1.3.2') -replace '\\', '/')
+            $bd = Join-Path $repo 'out\build\host-tools'
+            $cfg = Join-Path $env:RUNNER_TEMP 'dbg-configure.txt'
+            $bld = Join-Path $env:RUNNER_TEMP 'dbg-build.txt'
+            cmd /c "cmake -S `"$repo`" -B `"$bd`" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang-cl.exe -DCMAKE_CXX_COMPILER=clang-cl.exe -DCMAKE_LINKER=lld-link.exe -DMARATHON_RECOMP_HOST_TOOLS_ONLY=ON -DXENOS_RECOMP_DXIL=OFF -DMARATHON_RECOMP_HOST_ZLIB_SOURCE=$zlib > `"$cfg`" 2>&1"
+            Write-Output "configure exit: $LASTEXITCODE"
+            cmd /c "cmake --build `"$bd`" --target XenonRecomp XenosRecomp file_to_c u8extract > `"$bld`" 2>&1"
+            Write-Output "build exit: $LASTEXITCODE"
+            foreach ($f in @($cfg, $bld)) {
+              if (Test-Path $f) {
+                Write-Output "::error::=== $(Split-Path -Leaf $f) ==="
+                Get-Content $f | Where-Object { $_.Trim() -ne '' } | Select-Object -Last 120 | ForEach-Object { Write-Output "::error::$_" }
+              }
             }
             exit 1
           }

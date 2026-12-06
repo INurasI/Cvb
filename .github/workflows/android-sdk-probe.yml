@@ -78,7 +78,7 @@ jobs:
       - name: Summarise errors as annotations
         if: always()
         run: |
-          summary=$(cat "$RUNNER_TEMP/configure.log" "$RUNNER_TEMP/build.log" 2>/dev/null | grep -E 'error|Error' | head -60 | paste -sd'|' | sed 's/|/%0A/g' || true)
+          summary=$(cat "$RUNNER_TEMP/configure.log" "$RUNNER_TEMP/build.log" 2>/dev/null | grep -E -A6 'CMake Error|CMake Warning|error' | grep -v '^--$' | head -90 | paste -sd'|' | sed 's/|/%0A/g' || true)
           echo "::notice title=probe-summary::${summary:-no errors found}"
           n=$(cat "$RUNNER_TEMP/build.log" 2>/dev/null | grep -c 'error:' || true)
           echo "::notice title=probe-counts::${n:-0} compiler errors"

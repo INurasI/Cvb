@@ -1,3 +1,94 @@
+diff --git a/include/rex/chrono/chrono.h b/include/rex/chrono/chrono.h
+index d876846..acb472c 100644
+--- a/include/rex/chrono/chrono.h
++++ b/include/rex/chrono/chrono.h
+@@ -116,8 +116,8 @@ using XSystemClock = detail::NtSystemClock<detail::Domain::Guest>;
+ 
+ namespace std::chrono {
+ 
+-#ifdef __APPLE__
+-// Apple libc++ does not expose clock_time_conversion or clock_cast.
++#if defined(__APPLE__) || defined(__ANDROID__)
++// Apple and NDK libc++ do not expose clock_time_conversion or clock_cast.
+ template <class, class>
+ struct clock_time_conversion {};
+ 
+diff --git a/include/rex/main_android.h b/include/rex/main_android.h
+new file mode 100644
+index 0000000..2767582
+--- /dev/null
++++ b/include/rex/main_android.h
+@@ -0,0 +1,15 @@
++#pragma once
++/**
++ ******************************************************************************
++ * ReXGlue Android port: platform queries that the POSIX layer needs.
++ * Released under the BSD license - see LICENSE in the root for more details.
++ ******************************************************************************
++ */
++
++namespace rex {
++
++// Android API level of the device (ro.build.version.sdk, e.g. 34). Read once.
++// Returns 0 when the property is unavailable.
++int GetAndroidApiLevel();
++
++}  // namespace rex
+diff --git a/include/rex/thread/fiber.h b/include/rex/thread/fiber.h
+index bae1eb6..3fa2c0f 100644
+--- a/include/rex/thread/fiber.h
++++ b/include/rex/thread/fiber.h
+@@ -16,10 +16,21 @@
+ 
+ // Switch goes before Linux on purpose: platform.h turns on both, and
+ // Horizon has no <ucontext.h>.
+-#if REX_PLATFORM_SWITCH
++// AArch64 hand-written context switch (fiber_switch.cpp): Horizon, and Android arm64
++// (bionic has no ucontext).
++#if REX_PLATFORM_SWITCH || (REX_PLATFORM_ANDROID && defined(__aarch64__))
++#define REX_FIBER_ASM_AARCH64 1
++#else
++#define REX_FIBER_ASM_AARCH64 0
++#endif
++#if REX_PLATFORM_ANDROID && !defined(__aarch64__)
++#error "ReXGlue Android fibers: arm64-v8a only"
++#endif
++
++#if REX_FIBER_ASM_AARCH64
+ #include <cstdint>
+ #include <vector>
+-#elif REX_PLATFORM_LINUX || REX_PLATFORM_MAC
++#elif (REX_PLATFORM_LINUX && !REX_PLATFORM_ANDROID) || REX_PLATFORM_MAC
+ #if REX_PLATFORM_MAC && !defined(_XOPEN_SOURCE)
+ // Darwin hides the deprecated ucontext APIs unless _XOPEN_SOURCE is defined
+ // before including <ucontext.h>.
+@@ -30,7 +41,7 @@
+ #include <vector>
+ #endif
+ 
+-#if REX_PLATFORM_SWITCH
++#if REX_FIBER_ASM_AARCH64
+ /// First C++ code that runs on a new Horizon fiber. It is called by the
+ /// assembly trampoline in fiber_switch.cpp, and never returns.
+ extern "C" [[noreturn]] void rex_fiber_trampoline(void);
+@@ -67,7 +78,7 @@ struct Fiber {
+ #if REX_PLATFORM_WIN32
+   void* handle_ = nullptr;
+   bool is_thread_fiber_ = false;
+-#elif REX_PLATFORM_SWITCH
++#elif REX_FIBER_ASM_AARCH64
+  public:
+   /// Registers AAPCS64 requires the callee to preserve. They are all that needs saving in a
+   /// cooperative context switch: the compiler has already saved the volatile ones before calling
+@@ -91,7 +102,7 @@ struct Fiber {
+   bool is_thread_fiber_ = false;
+ 
+   friend void ::rex_fiber_trampoline(void);
+-#elif REX_PLATFORM_LINUX || REX_PLATFORM_MAC
++#elif (REX_PLATFORM_LINUX && !REX_PLATFORM_ANDROID) || REX_PLATFORM_MAC
+   ucontext_t context_{};
+   std::vector<uint8_t> stack_;
+   void (*entry_)(void*) = nullptr;
 diff --git a/include/rex/ui/surface_android.h b/include/rex/ui/surface_android.h
 new file mode 100644
 index 0000000..2deaa46
@@ -36,6 +127,111 @@ index 0000000..2deaa46
 +
 +}  // namespace ui
 +}  // namespace rex
+diff --git a/src/core/CMakeLists.txt b/src/core/CMakeLists.txt
+index aa8992e..cef5e52 100644
+--- a/src/core/CMakeLists.txt
++++ b/src/core/CMakeLists.txt
+@@ -89,6 +89,15 @@ elseif(REXGLUE_PLATFORM_SWITCH)
+     )
+ endif()
+ 
++if(ANDROID)
++    # Bionic has no ucontext, so fibers use the hand-written AArch64 switch
++    # (fiber_switch.cpp), the same one Horizon uses. fiber_posix.cpp compiles to nothing here.
++    if(NOT ANDROID_ABI STREQUAL "arm64-v8a")
++        message(FATAL_ERROR "ReXGlue Android currently supports arm64-v8a only (got ${ANDROID_ABI})")
++    endif()
++    target_sources(rexcore PRIVATE fiber_switch.cpp main_android.cpp)
++endif()
++
+ # Xenos data-format layer (stateless; headers under include/rex/graphics/).
+ # The GPU emulation consuming it lives in the rexgpu-xenos plugin.
+ target_sources(rexcore PRIVATE
+diff --git a/src/core/fiber_posix.cpp b/src/core/fiber_posix.cpp
+index 4fe1ca6..ea00fc3 100644
+--- a/src/core/fiber_posix.cpp
++++ b/src/core/fiber_posix.cpp
+@@ -17,7 +17,7 @@
+ #endif
+ 
+ #include <rex/platform.h>
+-#if REX_PLATFORM_LINUX || REX_PLATFORM_MAC
++#if (REX_PLATFORM_LINUX && !REX_PLATFORM_ANDROID) || REX_PLATFORM_MAC
+ 
+ #include <rex/thread/fiber.h>
+ 
+@@ -81,4 +81,4 @@ void Fiber::Destroy() {
+ 
+ }  // namespace rex::thread
+ 
+-#endif  // REX_PLATFORM_LINUX || REX_PLATFORM_MAC
++#endif  // (REX_PLATFORM_LINUX && !REX_PLATFORM_ANDROID) || REX_PLATFORM_MAC
+diff --git a/src/core/fiber_switch.cpp b/src/core/fiber_switch.cpp
+index f9583f7..382242b 100644
+--- a/src/core/fiber_switch.cpp
++++ b/src/core/fiber_switch.cpp
+@@ -29,7 +29,7 @@
+ 
+ #include <rex/platform.h>
+ 
+-#if REX_PLATFORM_SWITCH
++#if REX_PLATFORM_SWITCH || (REX_PLATFORM_ANDROID && defined(__aarch64__))
+ 
+ #include <rex/thread/fiber.h>
+ 
+@@ -174,4 +174,4 @@ extern "C" [[noreturn]] void rex_fiber_trampoline(void) {
+   std::abort();
+ }
+ 
+-#endif  // REX_PLATFORM_SWITCH
++#endif  // REX_PLATFORM_SWITCH || Android arm64
+diff --git a/src/core/main_android.cpp b/src/core/main_android.cpp
+new file mode 100644
+index 0000000..e2b1e16
+--- /dev/null
++++ b/src/core/main_android.cpp
+@@ -0,0 +1,27 @@
++/**
++ ******************************************************************************
++ * ReXGlue Android port: device API level.
++ * Released under the BSD license - see LICENSE in the root for more details.
++ ******************************************************************************
++ */
++
++#include <rex/main_android.h>
++
++#include <sys/system_properties.h>
++
++#include <cstdlib>
++
++namespace rex {
++
++int GetAndroidApiLevel() {
++  static const int level = [] {
++    char value[PROP_VALUE_MAX] = {};
++    if (__system_property_get("ro.build.version.sdk", value) <= 0) {
++      return 0;
++    }
++    return std::atoi(value);
++  }();
++  return level;
++}
++
++}  // namespace rex
+diff --git a/src/core/memory_posix.cpp b/src/core/memory_posix.cpp
+index b52bf39..2cdcd55 100644
+--- a/src/core/memory_posix.cpp
++++ b/src/core/memory_posix.cpp
+@@ -53,8 +53,7 @@
+ 
+ #include <linux/ashmem.h>
+ 
+-// TODO(tomc): Android or maybe na. idk
+-// #include "xenia/base/main_android.h"
++#include <rex/main_android.h>
+ #endif
+ 
+ namespace rex {
 diff --git a/src/ui/CMakeLists.txt b/src/ui/CMakeLists.txt
 index 71d6931..415bc73 100644
 --- a/src/ui/CMakeLists.txt
@@ -98,3 +294,32 @@ index 0000000..ca3c10a
 +
 +}  // namespace ui
 +}  // namespace rex
+diff --git a/src/ui/window_sdl.cpp b/src/ui/window_sdl.cpp
+index 2251429..8ad8768 100644
+--- a/src/ui/window_sdl.cpp
++++ b/src/ui/window_sdl.cpp
+@@ -35,6 +35,8 @@
+ #include <SDL3/SDL_metal.h>
+ 
+ #include <rex/ui/surface_mac.h>
++#elif REX_PLATFORM_ANDROID
++#include <rex/ui/surface_android.h>
+ #else
+ #include <X11/Xlib-xcb.h>
+ #include <rex/ui/surface_gnulinux.h>
+@@ -398,6 +400,15 @@ std::unique_ptr<Surface> WindowSDL::CreateSurfaceImpl(Surface::TypeFlags allowed
+       SDL_Metal_DestroyView(metal_view);
+     }
+   }
++#elif REX_PLATFORM_ANDROID
++  if (allowed_types & Surface::kTypeFlag_AndroidNativeWindow) {
++    SDL_PropertiesID props = SDL_GetWindowProperties(sdl_window_);
++    auto* native_window = static_cast<ANativeWindow*>(
++        SDL_GetPointerProperty(props, SDL_PROP_WINDOW_ANDROID_WINDOW_POINTER, nullptr));
++    if (native_window) {
++      return std::make_unique<AndroidNativeWindowSurface>(native_window);
++    }
++  }
+ #else
+   SDL_PropertiesID props = SDL_GetWindowProperties(sdl_window_);
+   if (allowed_types & Surface::kTypeFlag_WaylandSurface) {

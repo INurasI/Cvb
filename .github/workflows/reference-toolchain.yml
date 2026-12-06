@@ -42,7 +42,34 @@ jobs:
         shell: pwsh
         run: |
           choco install llvm --version=19.1.7 -y --no-progress
+          choco install ninja -y --no-progress
           & "$env:ANDROID_HOME\cmdline-tools\latest\bin\sdkmanager.bat" --install "ndk;29.0.14206865" | Out-Null
+
+      - name: Write android/local.paths.json for the runner
+        shell: pwsh
+        working-directory: ${{ runner.temp }}\ref
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $sdkVersion = '10.0.26100.0'
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          $msvc = Get-ChildItem -Directory "$vs\VC\Tools\MSVC" | Sort-Object Name -Descending | Select-Object -First 1
+          $kits = "${env:ProgramFiles(x86)}\Windows Kits\10"
+          if (-not (Test-Path "$kits\Include\$sdkVersion")) { throw "Windows SDK $sdkVersion not installed on this runner" }
+          $ndk = Join-Path $env:ANDROID_HOME 'ndk\29.0.14206865'
+          $paths = [ordered]@{
+            android_sdk      = $env:ANDROID_HOME
+            android_ndk      = $ndk
+            jdk17            = $env:JAVA_HOME_17_X64
+            cmake_bin        = (Split-Path (Get-Command cmake).Source)
+            ninja_bin        = (Split-Path (Get-Command ninja).Source)
+            host_llvm_bin    = "$env:ProgramFiles\LLVM\bin"
+            msvc_root        = $msvc.FullName
+            windows_sdk_root = $kits
+            windows_sdk_version = $sdkVersion
+          }
+          $paths | ConvertTo-Json | Set-Content -Encoding utf8 android\local.paths.json
+          Get-Content android\local.paths.json
 
       - name: Check environment (reference script)
         shell: pwsh

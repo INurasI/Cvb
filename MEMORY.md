@@ -116,3 +116,12 @@ The owner's requirements (session answers, 2026-12-06):
 - `INurasI/Cvb` is **public**. Anything pushed stays in history after deletion.
 - Reference numbers (MarathonRecomp-Android, Pixel 7 Pro / POCO F5) are **their** measurements, not ours. Nothing is measured on our app yet.
 - Helio: no reference port has a Helio-specific path; detection is by SoC string + GPU renderer (`GpuProfile`).
+
+## 8. Session 7 (2026-12-06): Android app build / Сессия 7
+
+- Done: the game's Android build compiles and links. Game probe run `47662021053` on `6f32777`: `build exit=0`, `[889/890]`, `failed targets: none`, `no compiler errors`, and the debug APK assembles (Gradle steps succeed). `libmain.so` = runtime (static) + game + SDL3 entry.
+- SDK patch `android/sdk/rexglue-android.patch` (SHA in `SHA256SUMS`) now also: runtime and GPU plugin static on Android; `SDL_main` exported on Android; in-library app lookup (`WindowedApp::GetSoleCreator`); no install/export on Android (`CMakeLists.txt` `PROJECT_IS_TOP_LEVEL AND NOT ANDROID`).
+- Upstream game patch `android/game/patches/mini-ninjas-nx-android.patch` (SHA in `SHA256SUMS`), applied in CI on `mini-ninjas-nx` v1.0.8: no deko3d graphics on Android, data root from `MININJAS_GAME_ROOT`, Switch-only hooks guarded (`EnableBuiltinOverlays`, `input_service_shortcuts`).
+- Lesson: the pinned clean SDK lacks some hooks that upstream adds via Switch patches (`rexglue-nx.patch`). Any upstream API used on Android must be checked against the clean SDK, not assumed.
+- Lesson: `gh run list` filtered by a name must match the workflow `name:` field. A name change breaks it. Filter by `headSha` and check the workflow name.
+- Open: the APK is NOT uploaded. It contains game-derived native code (`libmain.so`). Only the user can decide on a protected channel (see Task). Not run on a device. Game files (`default.xex`, shaders) are not yet in the APK path. The FPS/GPU UI, 30/60 FPS and render scale are not wired to the native build.

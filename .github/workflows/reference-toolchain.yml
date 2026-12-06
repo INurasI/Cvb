@@ -68,7 +68,7 @@ jobs:
             jdk17            = $env:JAVA_HOME_17_X64
             cmake_bin        = (Split-Path (Get-Command cmake).Source)
             ninja_bin        = (Split-Path (Get-Command ninja).Source)
-            host_llvm_bin    = "$env:ProgramFiles\LLVM\bin"
+            host_llvm_bin    = "C:\\LLVM19\\bin"
             msvc_root        = $msvc.FullName
             windows_sdk_root = $kits
             windows_sdk_version = $sdkVersion

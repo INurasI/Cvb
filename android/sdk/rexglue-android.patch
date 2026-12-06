@@ -128,7 +128,7 @@ index 0000000..2deaa46
 +}  // namespace ui
 +}  // namespace rex
 diff --git a/src/core/CMakeLists.txt b/src/core/CMakeLists.txt
-index aa8992e..cef5e52 100644
+index aa8992e..4c0bcf0 100644
 --- a/src/core/CMakeLists.txt
 +++ b/src/core/CMakeLists.txt
 @@ -89,6 +89,15 @@ elseif(REXGLUE_PLATFORM_SWITCH)
@@ -147,6 +147,16 @@ index aa8992e..cef5e52 100644
  # Xenos data-format layer (stateless; headers under include/rex/graphics/).
  # The GPU emulation consuming it lives in the rexgpu-xenos plugin.
  target_sources(rexcore PRIVATE
+@@ -113,6 +122,9 @@ target_include_directories(rexcore PRIVATE
+ 
+ if(APPLE)
+     target_link_libraries(rexcore PRIVATE pthread)
++elseif(ANDROID)
++    # Bionic has pthread and rt inside libc; there are no -lpthread or -lrt.
++    target_link_libraries(rexcore PRIVATE dl)
+ elseif(UNIX)
+     target_link_libraries(rexcore PRIVATE pthread rt dl)
+ endif()
 diff --git a/src/core/fiber_posix.cpp b/src/core/fiber_posix.cpp
 index 4fe1ca6..ea00fc3 100644
 --- a/src/core/fiber_posix.cpp

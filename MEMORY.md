@@ -72,6 +72,12 @@ The owner's requirements (session answers, 2026-12-06):
 - [x] Run `47643368350` **green**: secret present, archive extracted with `MN_Password`, `default.xex` SHA-256 matches `2747afb1…bdce6`. Fix in `f11c8a3`: default tag/asset when the run is a push (inputs are empty there).
 - Note: the password was pasted in chat once. Treat it as exposed; change it if reused.
 
+### 2026-12-06 — session 5 (reference toolchain, shader package)
+- [x] Codegen fixed in `8d07abc` (`[ [` typo gone). Run `47644376711` on `8d07abc`: all steps green (prepare-sdk, build-host, generate).
+- [x] Reference toolchain (MarathonRecomp-Android `323ed5f`) run `47650937597`: success on `windows-2025`. Official LLVM 19.1.7 x64 archive in `C:\LLVM19`, MSVC 14.44.x toolset (MSVC 14.52 needs Clang 22+). Host tools built with `Build-HostTools.ps1`. The 32-bit installer and Chocolatey LLVM are not used.
+- [x] Shader package found: upstream release `infriker/mini-ninjas-nx` v1.0.8, `mini-ninjas-runtime.zip` (SHA-256 checked against upstream `SHA256SUMS.txt`). It contains `minininjas_shaders.dslib` with SHA-256 `9f9f3a51…5938cb` (matches the required hash), `minininjas.toml`, `shadercache_dksh.bin` (Switch deko3d cache, not usable on Android), and `LICENSES/` + `NOTICE`. 26 files. Run `47651533503` (`shader-package-check.yml`) confirms this. Source is a public GPL-3.0 release, so CI can fetch it without a new upload.
+- Note: job logs are not downloadable from the sandbox (EOF). Read results through `check-runs/<job>/annotations` (`::notice::` with `%0A`).
+
 ### 2026-12-06 — session 4 (codegen in CI)
 - [x] Licence GPL-3.0 chosen (quality option); `LICENSE`, `THIRD_PARTY_NOTICES.md` added.
 - [x] `.github/workflows/codegen.yml`: verified `default.xex` (SHA-256 `2747afb1…bdce6`) from release `game-data-v1`, pinned mini-ninjas-nx `v1.0.8` = commit `7c83f00`, upstream `tools/Dockerfile`, then `prepare-sdk.sh` (SDK `678f3ff` + 13 patches, checksummed), `build-host.sh` (host `rexglue`, Vulkan ON), `generate.sh` (codegen + coroutine patch + perf pass).
@@ -82,7 +88,7 @@ The owner's requirements (session answers, 2026-12-06):
 ## 5. Blockers / Блокеры
 
 - **B1.** Licence choice (GPL-3.0 vs re-implement). Blocks copying reference code.
-- **B2.** `default.xex` and shader package not reachable by CI. Drive returns inline base64 (7.7 MB too large for chat); CI has no Drive access.
+- **B2.** `default.xex` is in release `game-data-v1` (password-protected, CI verified). The shader package is in the public upstream release (`mini-ninjas-runtime.zip`, CI verified). Drive is not used by CI.
 - **B3.** No NDK, no device, no KVM in the sandbox. Only CI can build and boot.
 - **B4.** Native runtime not started. It is the biggest part.
 - **B5.** CI job logs are not downloadable from the sandbox (results-receiver host blocked). Use `gh run view`, job steps and artifacts sizes.
@@ -91,7 +97,7 @@ The owner's requirements (session answers, 2026-12-06):
 
 1. Done: CI green (`47638314818`).
 2. Owner decisions: licence (B1), private location for `default.xex` and shader pack (B2).
-3. Done: codegen job in CI (`codegen.yml`, run `47644376711`).
+3. Done: codegen job in CI (`codegen.yml`, run `47644376711`). Done: reference toolchain (`47650937597`), shader package check (`47651533503`).
 4. Port the OS layer and Vulkan renderer from the reference method; connect generated code.
 5. Add OpenGL ES renderer as the second option.
 6. Then device tests; owner sends `log.txt` (FPS, GPU string, SoC) for each device.

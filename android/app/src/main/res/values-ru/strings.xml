@@ -11,8 +11,8 @@
     <string name="fps_60">60 FPS (цель 60, выше — без ограничения)</string>
     <string name="section_scale">Масштаб рендера</string>
     <string name="scale_100">100 %</string>
-    <string name="scale_85">85 %</string>
-    <string name="scale_75">75 %</string>
+    <string name="scale_85">85 % (пока не реализовано)</string>
+    <string name="scale_75">75 % (пока не реализовано)</string>
     <string name="section_renderer">Графический API</string>
     <string name="renderer_vulkan">Vulkan (по умолчанию)</string>
     <string name="renderer_opengl">OpenGL ES (пока не реализовано)</string>

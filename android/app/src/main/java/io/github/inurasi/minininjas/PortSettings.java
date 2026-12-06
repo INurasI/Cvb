@@ -29,6 +29,11 @@ public final class PortSettings {
         RenderScale(int percent) {
             this.percent = percent;
         }
+
+        /** The native runtime applies only 100 % today. 85 and 75 need a fractional SDK render scale. */
+        public boolean isImplemented() {
+            return this == PERCENT_100;
+        }
     }
 
     public enum Renderer {
@@ -39,6 +44,11 @@ public final class PortSettings {
 
         Renderer(String key) {
             this.key = key;
+        }
+
+        /** OpenGL ES is not implemented in the native runtime yet. */
+        public boolean isImplemented() {
+            return this == VULKAN;
         }
     }
 
@@ -59,18 +69,25 @@ public final class PortSettings {
 
     /**
      * Recommended defaults for a GPU tier. These are starting points, not measured results.
-     * Vulkan is always recommended; OpenGL ES is not implemented yet.
+     * Only options that the native runtime applies are recommended: scale 100 % and Vulkan.
+     * Lower tiers get the 30 FPS cap, not a lower scale, until a reduced scale is implemented.
      */
     public static PortSettings recommendedFor(GpuProfile gpu) {
         GpuProfile.Tier tier = gpu == null ? GpuProfile.Tier.LOW : gpu.tier;
-        switch (tier) {
-            case HIGH:
-                return new PortSettings(FpsMode.FPS_60, RenderScale.PERCENT_100, Renderer.VULKAN, false);
-            case MID:
-                return new PortSettings(FpsMode.FPS_30, RenderScale.PERCENT_85, Renderer.VULKAN, false);
-            default:
-                return new PortSettings(FpsMode.FPS_30, RenderScale.PERCENT_75, Renderer.VULKAN, false);
-        }
+        FpsMode fps = tier == GpuProfile.Tier.HIGH ? FpsMode.FPS_60 : FpsMode.FPS_30;
+        return new PortSettings(fps, RenderScale.PERCENT_100, Renderer.VULKAN, false);
+    }
+
+    /**
+     * The same settings with unimplemented options replaced by what the runtime does. Used when
+     * showing saved values, so a stale 85 % or OpenGL choice cannot be shown as if it were applied.
+     */
+    public PortSettings applicable() {
+        return new PortSettings(
+                fpsMode,
+                renderScale.isImplemented() ? renderScale : RenderScale.PERCENT_100,
+                renderer.isImplemented() ? renderer : Renderer.VULKAN,
+                showFpsCounter);
     }
 
     public PortSettings withFpsMode(FpsMode mode) {

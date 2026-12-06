@@ -124,14 +124,14 @@ public class MainActivity extends Activity {
         root.addView(section(R.string.section_scale));
         scaleGroup = radioGroup(
                 radio(ID_SCALE_100, R.string.scale_100),
-                radio(ID_SCALE_85, R.string.scale_85),
-                radio(ID_SCALE_75, R.string.scale_75));
+                unavailable(ID_SCALE_85, R.string.scale_85),
+                unavailable(ID_SCALE_75, R.string.scale_75));
         root.addView(scaleGroup);
 
         root.addView(section(R.string.section_renderer));
         rendererGroup = radioGroup(
                 radio(ID_VULKAN, R.string.renderer_vulkan),
-                radio(ID_OPENGL, R.string.renderer_opengl));
+                unavailable(ID_OPENGL, R.string.renderer_opengl));
         root.addView(rendererGroup);
 
         fpsCounterBox = new CheckBox(this);
@@ -183,6 +183,13 @@ public class MainActivity extends Activity {
         return rb;
     }
 
+    /** Shown with its label, but cannot be chosen: the native runtime does not implement it yet. */
+    private RadioButton unavailable(int id, int textRes) {
+        RadioButton rb = radio(id, textRes);
+        rb.setEnabled(false);
+        return rb;
+    }
+
     private RadioGroup radioGroup(RadioButton... buttons) {
         RadioGroup g = new RadioGroup(this);
         g.setOrientation(LinearLayout.VERTICAL);
@@ -207,7 +214,7 @@ public class MainActivity extends Activity {
                 enumOr(PortSettings.FpsMode.class, prefs.getString(KEY_FPS, ""), base.fpsMode),
                 enumOr(PortSettings.RenderScale.class, prefs.getString(KEY_SCALE, ""), base.renderScale),
                 enumOr(PortSettings.Renderer.class, prefs.getString(KEY_RENDERER, ""), base.renderer),
-                prefs.getBoolean(KEY_SHOW_FPS, base.showFpsCounter));
+                prefs.getBoolean(KEY_SHOW_FPS, base.showFpsCounter)).applicable();
     }
 
     private static <E extends Enum<E>> E enumOr(Class<E> type, String name, E fallback) {
@@ -218,7 +225,8 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void applyToUi(PortSettings s) {
+    private void applyToUi(PortSettings settings) {
+        PortSettings s = settings.applicable();
         fpsGroup.check(s.fpsMode == PortSettings.FpsMode.FPS_60 ? ID_FPS_60 : ID_FPS_30);
         switch (s.renderScale) {
             case PERCENT_85:

@@ -11,8 +11,8 @@
     <string name="fps_60">60 FPS (target 60, uncapped above it)</string>
     <string name="section_scale">Render scale</string>
     <string name="scale_100">100 %</string>
-    <string name="scale_85">85 %</string>
-    <string name="scale_75">75 %</string>
+    <string name="scale_85">85 % (not implemented yet)</string>
+    <string name="scale_75">75 % (not implemented yet)</string>
     <string name="section_renderer">Graphics API</string>
     <string name="renderer_vulkan">Vulkan (default)</string>
     <string name="renderer_opengl">OpenGL ES (not implemented yet)</string>

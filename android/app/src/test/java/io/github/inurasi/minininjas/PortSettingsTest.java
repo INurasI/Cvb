@@ -16,11 +16,45 @@ public class PortSettingsTest {
 
         PortSettings mid = PortSettings.recommendedFor(GpuProfile.classify("", "Mali-G57 MC2", "", "mt6789"));
         assertEquals(PortSettings.FpsMode.FPS_30, mid.fpsMode);
-        assertEquals(PortSettings.RenderScale.PERCENT_85, mid.renderScale);
+        assertEquals(PortSettings.RenderScale.PERCENT_100, mid.renderScale);
 
         PortSettings low = PortSettings.recommendedFor(GpuProfile.classify("", "PowerVR GE8320", "", "mt6765"));
         assertEquals(PortSettings.FpsMode.FPS_30, low.fpsMode);
-        assertEquals(PortSettings.RenderScale.PERCENT_75, low.renderScale);
+        assertEquals(PortSettings.RenderScale.PERCENT_100, low.renderScale);
+    }
+
+    @Test
+    public void recommendationNeverUsesAnUnimplementedOption() {
+        PortSettings[] all = {
+                PortSettings.recommendedFor(GpuProfile.classify("", "Adreno (TM) 740", "", "qcom")),
+                PortSettings.recommendedFor(GpuProfile.classify("", "Mali-G57 MC2", "", "mt6789")),
+                PortSettings.recommendedFor(GpuProfile.classify("", "PowerVR GE8320", "", "mt6765")),
+                PortSettings.recommendedFor(null),
+        };
+        for (PortSettings s : all) {
+            assertTrue(s.renderScale.isImplemented());
+            assertTrue(s.renderer.isImplemented());
+        }
+    }
+
+    @Test
+    public void onlyImplementedOptionsAreMarked() {
+        assertTrue(PortSettings.RenderScale.PERCENT_100.isImplemented());
+        assertFalse(PortSettings.RenderScale.PERCENT_85.isImplemented());
+        assertFalse(PortSettings.RenderScale.PERCENT_75.isImplemented());
+        assertTrue(PortSettings.Renderer.VULKAN.isImplemented());
+        assertFalse(PortSettings.Renderer.OPENGL_ES.isImplemented());
+    }
+
+    @Test
+    public void applicableReplacesUnimplementedOptions() {
+        PortSettings saved = new PortSettings(
+                PortSettings.FpsMode.FPS_60, PortSettings.RenderScale.PERCENT_75, PortSettings.Renderer.OPENGL_ES, true);
+        PortSettings applied = saved.applicable();
+        assertEquals(PortSettings.FpsMode.FPS_60, applied.fpsMode);
+        assertEquals(PortSettings.RenderScale.PERCENT_100, applied.renderScale);
+        assertEquals(PortSettings.Renderer.VULKAN, applied.renderer);
+        assertTrue(applied.showFpsCounter);
     }
 
     @Test

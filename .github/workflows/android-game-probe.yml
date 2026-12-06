@@ -142,6 +142,14 @@ jobs:
             echo "libmain.so built: $(stat -c %s "$RUNNER_TEMP/game-build/libmain.so") bytes"
           fi
 
+      - name: Fail when the game build failed (build step has continue-on-error for the report)
+        run: |
+          st=$(cat "$RUNNER_TEMP/game-build.status" 2>/dev/null || echo missing)
+          if [ "$st" != "0" ]; then
+            echo "::error::Game build exit=$st. See the game-errors and game-failed-targets notices above."
+            exit 1
+          fi
+
       - name: Assemble the debug APK (libmain.so, SDL3 activity, launcher)
         if: success()
         run: |

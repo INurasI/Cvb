@@ -47,12 +47,24 @@ jobs:
       - name: Check environment (reference script)
         shell: pwsh
         working-directory: ${{ runner.temp }}\ref
-        run: .\android\scripts\Check-Environment.ps1
+        run: |
+          $out = "$env:RUNNER_TEMP\check-env.txt"
+          & .\android\scripts\Check-Environment.ps1 *>&1 | Tee-Object -FilePath $out
+          if ($LASTEXITCODE -ne 0) {
+            Get-Content $out -Tail 60 | ForEach-Object { Write-Output "::error::$_" }
+            exit 1
+          }
 
       - name: Prepare dependencies (reference script)
         shell: pwsh
         working-directory: ${{ runner.temp }}\ref
-        run: .\android\scripts\Prepare-Dependencies.ps1
+        run: |
+          $out = "$env:RUNNER_TEMP\prepare.txt"
+          & .\android\scripts\Prepare-Dependencies.ps1 *>&1 | Tee-Object -FilePath $out
+          if ($LASTEXITCODE -ne 0) {
+            Get-Content $out -Tail 60 | ForEach-Object { Write-Output "::error::$_" }
+            exit 1
+          }
 
       - name: Upload reference logs
         if: always()

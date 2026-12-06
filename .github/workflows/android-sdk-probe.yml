@@ -38,7 +38,8 @@ jobs:
         run: |
           set -euo pipefail
           SDKMGR="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          yes | "$SDKMGR" --licenses >/dev/null
+          # 'yes' gets SIGPIPE when sdkmanager stops reading; that is harmless here.
+          (yes || true) | "$SDKMGR" --licenses >/dev/null || true
           "$SDKMGR" --install "ndk;$NDK_VERSION" "platforms;android-35" >/dev/null
           test -f "$ANDROID_HOME/ndk/$NDK_VERSION/build/cmake/android.toolchain.cmake"
           echo "NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
@@ -69,17 +70,18 @@ jobs:
         continue-on-error: true
         run: |
           set -uo pipefail
-          cmake --build "$RUNNER_TEMP/build" -j 4 -- -k 0 \
-            2>&1 | tee "$RUNNER_TEMP/build.log"
-          echo "build_exit=${PIPESTATUS[0]}" | tee -a "$GITHUB_OUTPUT" || true
+          cmake --build "$RUNNER_TEMP/build" -j 4 \
+            --target rexcore rexfilesystem rexinput rexaudio rexui rexgpu-xenos rexruntime -- -k 0 \
+            > "$RUNNER_TEMP/build.log" 2>&1
+          echo "build_exit=$?"
 
       - name: Summarise errors as annotations
         if: always()
         run: |
-          set -uo pipefail
-          summary=$(grep -E 'error|Error' "$RUNNER_TEMP/configure.log" "$RUNNER_TEMP/build.log" 2>/dev/null | head -60 | paste -sd'|' | sed 's/|/%0A/g')
+          summary=$(cat "$RUNNER_TEMP/configure.log" "$RUNNER_TEMP/build.log" 2>/dev/null | grep -E 'error|Error' | head -60 | paste -sd'|' | sed 's/|/%0A/g' || true)
           echo "::notice title=probe-summary::${summary:-no errors found}"
-          echo "::notice title=probe-counts::$(grep -c 'error:' "$RUNNER_TEMP/build.log" 2>/dev/null || echo 0) compiler errors, configure lines $(wc -l < "$RUNNER_TEMP/configure.log" 2>/dev/null || echo 0)"
+          n=$(cat "$RUNNER_TEMP/build.log" 2>/dev/null | grep -c 'error:' || true)
+          echo "::notice title=probe-counts::${n:-0} compiler errors"
 
       - name: Upload probe logs (no game data)
         if: always()

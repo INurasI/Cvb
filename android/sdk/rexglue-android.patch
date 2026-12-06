@@ -1,3 +1,19 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 4cac0f5..ed2bbdd 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -319,8 +319,9 @@ message(STATUS "===========================================")
+ 
+ include(cmake/rexglue_export_targets.cmake)
+ 
+-# SDK install/export rules (skipped when consumed as a subdirectory)
+-if(PROJECT_IS_TOP_LEVEL)
++# SDK install/export rules (skipped when consumed as a subdirectory). Android always consumes the
++# SDK as a subdirectory of the game and links its runtime statically, which install(EXPORT) rejects.
++if(PROJECT_IS_TOP_LEVEL AND NOT ANDROID)
+     include(cmake/rexglue_devenv.cmake)
+     include(cmake/rexglue_install.cmake)
+ else()
 diff --git a/include/rex/chrono/chrono.h b/include/rex/chrono/chrono.h
 index d876846..acb472c 100644
 --- a/include/rex/chrono/chrono.h

@@ -136,3 +136,14 @@ The owner's requirements (session answers, 2026-12-06):
 - Verified in CI: run `47665068469` on `c30b32c`: `build exit=0`, `[889/890]`, `failed targets: none`, encrypted zip uploaded.
 - Not verified: on a device (ISO read, boot, rendering). Not done: in-game FPS counter, 30/60 FPS limiter, render scale and renderer switch are not implemented natively (the `minininjas_*` keys from `MiniNinjasToml` have no native cvars yet, except the four tuning cvars in `main.cpp`), GPU/CPU info is only in the launcher, optimisation settings from MarathonRecomp-Android are not wired.
 - Risk: the native code is generated from `default.xex` SHA-256 `2747afb1…`. A different disc revision can crash silently. A check of the ISO's `default.xex` is not implemented yet.
+
+## 9. Session 8 (2026-12-06): Android launcher settings → native / сессия 8: настройки лаунчера → нативный код
+
+- Found: the launcher already has the settings UI (`MainActivity`: FPS 30/60, scale 100/85/75, renderer, FPS counter) and writes `minininjas.toml` to `<external>/MiniNinjas`, the same folder the game reads as `config_path` (`MININJAS_GAME_ROOT`). `LoadConfig` runs in `SetupEnvironment`, before `OnPreSetup`, so the toml keys are cvars with no extra mapping.
+- SDK (`android/sdk/rexglue-android.patch`): `frame_limit_fps` cvar (0 = off) and `CommandProcessor::PaceSwap()` before `IssueSwap` (VdSwap). Sleeps to a fixed schedule; a stall of more than a frame restarts the schedule, no catch-up burst. `show_debug_overlay` cvar: the SDK `DebugOverlayDialog` shows from start (F3 still toggles). Off by default.
+- Game (`android/game/patches/mini-ninjas-nx-android.patch`), `__ANDROID__` only: cvars `minininjas_fps_limit`, `minininjas_render_scale`, `minininjas_renderer`, `minininjas_show_fps` in `main.cpp`, declared in `minininjas_app.h`. `OnPreSetup` maps the first two to `frame_limit_fps` and `show_debug_overlay`. Warns in the log for renderer `opengles` and scale != 100.
+- Do not duplicate `minininjas_fps_limit`: `src/minininjas_gpu.cpp` already defines it for Switch (`minininjas::FrameLimiter`). That file is not in the Android `CMakeLists`, so there is no clash. The Switch limiter lives on the deko3d path and is not reused.
+- Not done: render scale 85/75 (SDK `resolution_scale` is an int; needs a fractional scale in the SDK). OpenGL ES (deferred; the launcher label says so).
+- Not verified: on a device. Built only by CI (no cmake in the sandbox).
+- Lesson: `git diff` skips untracked files. Use `git add -N` before generating a patch that adds files, then check the `new file` count against the old patch.
+- Lesson: after regenerating a patch, copy and re-hash the repo file. Earlier this session an incomplete patch was copied into the repo and only caught by a later check.

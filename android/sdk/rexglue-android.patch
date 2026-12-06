@@ -29,6 +29,28 @@ index d876846..acb472c 100644
  template <class, class>
  struct clock_time_conversion {};
  
+diff --git a/include/rex/graphics/command_processor.h b/include/rex/graphics/command_processor.h
+index da8e432..e94117d 100644
+--- a/include/rex/graphics/command_processor.h
++++ b/include/rex/graphics/command_processor.h
+@@ -12,6 +12,7 @@
+ #pragma once
+ 
+ #include <atomic>
++#include <chrono>
+ #include <cstring>
+ #include <functional>
+ #include <memory>
+@@ -244,6 +245,9 @@ class CommandProcessor {
+   std::vector<uint32_t> me_bin_;
+ 
+   uint32_t counter_ = 0;
++  // Frame cap for the game's swaps (cvar frame_limit_fps). See PaceSwap.
++  void PaceSwap();
++  std::chrono::steady_clock::time_point pace_next_swap_{};
+ 
+   uint32_t primary_buffer_ptr_ = 0;
+   uint32_t primary_buffer_size_ = 0;
 diff --git a/include/rex/main_android.h b/include/rex/main_android.h
 new file mode 100644
 index 0000000..2767582
@@ -488,6 +510,65 @@ index ea4789c..690d2ab 100644
      # Linked into the executable (gpu_plugin_loader.cpp calls rex_gpu_create
      # directly); a NRO cannot load plugins at run time.
      add_library(rexgpu-xenos STATIC ${REXGPU_XENOS_SOURCES})
+diff --git a/src/graphics/command_processor.cpp b/src/graphics/command_processor.cpp
+index f80e13a..d2972c0 100644
+--- a/src/graphics/command_processor.cpp
++++ b/src/graphics/command_processor.cpp
+@@ -14,6 +14,7 @@
+ #include <cmath>
+ #include <cstring>
+ #include <string_view>
++#include <thread>
+ 
+ #include <fmt/format.h>
+ 
+@@ -37,6 +38,9 @@
+ 
+ REXCVAR_DEFINE_BOOL(vsync, true, "GPU", "Enable vertical sync");
+ 
++REXCVAR_DEFINE_INT32(frame_limit_fps, 0, "GPU",
++                     "Cap the game's frames (swaps) per second. 0 = no cap. Paces the swap; vsync is unchanged");
++
+ REXCVAR_DEFINE_BOOL(clear_memory_page_state, true, "GPU",
+                     "Refresh page-valid state from GPU-written memory at frame end. "
+                     "Disable for minor CPU overhead reduction, but may break memory coherency.")
+@@ -986,6 +990,28 @@ bool CommandProcessor::ExecutePacketType3_INTERRUPT(memory::RingBuffer* reader,
+   return true;
+ }
+ 
++
++// Frame cap: schedules the game's swaps at most `frame_limit_fps` per second. The swap is the game's frame
++// boundary, so waiting here paces the game itself, as a frame limiter should. A stall of more than one frame
++// starts a new schedule instead of bursting to catch up.
++void CommandProcessor::PaceSwap() {
++  using Clock = std::chrono::steady_clock;
++  const int32_t fps = REXCVAR_GET(frame_limit_fps);
++  if (fps <= 0) {
++    pace_next_swap_ = {};
++    return;
++  }
++  const auto budget = std::chrono::nanoseconds(1000000000 / fps);
++  const auto now = Clock::now();
++  if (pace_next_swap_ == Clock::time_point{} || now > pace_next_swap_ + budget) {
++    pace_next_swap_ = now;
++  }
++  if (pace_next_swap_ > now) {
++    std::this_thread::sleep_until(pace_next_swap_);
++  }
++  pace_next_swap_ += budget;
++}
++
+ bool CommandProcessor::ExecutePacketType3_XE_SWAP(memory::RingBuffer* reader, uint32_t packet,
+                                                   uint32_t count) {
+   SCOPE_profile_cpu_f("gpu");
+@@ -1018,6 +1044,7 @@ bool CommandProcessor::ExecutePacketType3_XE_SWAP(memory::RingBuffer* reader, ui
+   uint32_t frontbuffer_height = reader->ReadAndSwap<uint32_t>();
+   reader->AdvanceRead((count - 4) * sizeof(uint32_t));
+ 
++  PaceSwap();
+   IssueSwap(frontbuffer_ptr, frontbuffer_width, frontbuffer_height);
+ 
+   ++counter_;
 diff --git a/src/system/CMakeLists.txt b/src/system/CMakeLists.txt
 index b1f3b91..654138c 100644
 --- a/src/system/CMakeLists.txt
@@ -620,6 +701,35 @@ index 71d6931..415bc73 100644
      find_package(PkgConfig REQUIRED)
      pkg_check_modules(X11_XCB REQUIRED x11-xcb)
      # Required, not optional: vulkan/api.h pulls in <wayland-client.h> on every
+diff --git a/src/ui/rex_app.cpp b/src/ui/rex_app.cpp
+index 1b86660..5ff2ade 100644
+--- a/src/ui/rex_app.cpp
++++ b/src/ui/rex_app.cpp
+@@ -67,6 +67,9 @@ REXCVAR_DEFINE_STRING(gpu_plugin, "", "GPU",
+                       "GPU emulation")
+     .lifecycle(rex::cvar::Lifecycle::kInitOnly);
+ 
++REXCVAR_DEFINE_BOOL(show_debug_overlay, false, "UI",
++                      "Show the frame stats overlay from start (F3 toggles it)");
++
+ namespace rex {
+ 
+ // --- ReXApp ---
+@@ -432,6 +435,14 @@ void ReXApp::SetupOverlays(rex::ui::Presenter* presenter, rex::ui::ImmediateDraw
+ #endif
+     }
+   });
++  // show_debug_overlay: the frame stats overlay from start (F3 still toggles it). Switch shows it anyway.
++  if (!debug_overlay_ && REXCVAR_GET(show_debug_overlay)) {
++    debug_overlay_ =
++        std::make_unique<ui::DebugOverlayDialog>(imgui_drawer_.get(), frame_stats_provider_);
++#if !REX_PLATFORM_SWITCH
++    debug_overlay_->SetPositionFile(config_path_.parent_path() / "overlay_depuracion.txt");
++#endif
++  }
+ #if REX_PLATFORM_SWITCH
+   // Show the on-screen stats overlay (guest FPS / frame time) from boot on the Switch, where
+   // there is no keyboard to press F3. The guest frame-stats provider is wired in later by
 diff --git a/src/ui/surface_android.cpp b/src/ui/surface_android.cpp
 new file mode 100644
 index 0000000..ca3c10a

@@ -1,0 +1,64 @@
+# Step 1 of the Android port: prove that the proven reference toolchain (MarathonRecomp-Android,
+# official PowerShell scripts, pinned commit) prepares on a GitHub Windows runner.
+# The reference build is Windows-only (its docs say Linux/macOS are not supported).
+# No game files are used or built here. Logs are uploaded (they contain no game data).
+
+name: Reference toolchain (MarathonRecomp-Android)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/reference-toolchain.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reference-toolchain-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  prepare:
+    name: Check environment and prepare dependencies
+    runs-on: windows-2025
+    timeout-minutes: 240
+    env:
+      REF_REPO: https://github.com/SansNope/MarathonRecomp-Android.git
+      REF_COMMIT: 323ed5f2857fda3a08c8606f7ee7dc9aef231f12
+
+    steps:
+      - name: Check out this repository
+        uses: actions/checkout@v6
+
+      - name: Clone reference at the pinned commit (with submodules)
+        shell: pwsh
+        run: |
+          git clone --recurse-submodules $env:REF_REPO "$env:RUNNER_TEMP\ref"
+          git -C "$env:RUNNER_TEMP\ref" checkout --detach $env:REF_COMMIT
+          git -C "$env:RUNNER_TEMP\ref" rev-parse HEAD
+
+      - name: Install LLVM 19.1.7 and NDK 29.0.14206865
+        shell: pwsh
+        run: |
+          choco install llvm --version=19.1.7 -y --no-progress
+          & "$env:ANDROID_HOME\cmdline-tools\latest\bin\sdkmanager.bat" --install "ndk;29.0.14206865" | Out-Null
+
+      - name: Check environment (reference script)
+        shell: pwsh
+        working-directory: ${{ runner.temp }}\ref
+        run: .\android\scripts\Check-Environment.ps1
+
+      - name: Prepare dependencies (reference script)
+        shell: pwsh
+        working-directory: ${{ runner.temp }}\ref
+        run: .\android\scripts\Prepare-Dependencies.ps1
+
+      - name: Upload reference logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: reference-toolchain-logs
+          path: ${{ runner.temp }}\ref\out\logs\
+          if-no-files-found: ignore
+          retention-days: 7

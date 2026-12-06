@@ -43,7 +43,7 @@ jobs:
         run: |
           choco install llvm --version=19.1.7 -y --no-progress
           choco install ninja -y --no-progress
-          & "$env:ANDROID_HOME\cmdline-tools\latest\bin\sdkmanager.bat" --install "ndk;29.0.14206865" | Out-Null
+          & "$env:ANDROID_HOME\cmdline-tools\latest\bin\sdkmanager.bat" --install "ndk;29.0.14206865" "platforms;android-35" | Out-Null
 
       - name: Write android/local.paths.json for the runner
         shell: pwsh
@@ -71,23 +71,6 @@ jobs:
           $paths | ConvertTo-Json | Set-Content -Encoding utf8 android\local.paths.json
           Get-Content android\local.paths.json
 
-      - name: Check environment (reference script)
-        shell: pwsh
-        working-directory: ${{ runner.temp }}\ref
-        run: |
-          $out = "$env:RUNNER_TEMP\check-env.txt"
-          $code = 1
-          try {
-            & .\android\scripts\Check-Environment.ps1 *>&1 | Tee-Object -FilePath $out
-            $code = $LASTEXITCODE
-          } catch {
-            ($_ | Out-String) | Add-Content $out
-          }
-          if ($code -ne 0) {
-            Get-Content $out -Tail 80 | ForEach-Object { Write-Output "::error::$_" }
-            exit 1
-          }
-
       - name: Prepare dependencies (reference script)
         shell: pwsh
         working-directory: ${{ runner.temp }}\ref
@@ -104,6 +87,25 @@ jobs:
             Get-Content $out -Tail 80 | ForEach-Object { Write-Output "::error::$_" }
             exit 1
           }
+
+      - name: Check environment report (reference script; game-file rows are expected to fail here)
+        continue-on-error: true
+        shell: pwsh
+        working-directory: ${{ runner.temp }}\ref
+        run: |
+          $out = "$env:RUNNER_TEMP\check-env.txt"
+          $code = 1
+          try {
+            & .\android\scripts\Check-Environment.ps1 *>&1 | Tee-Object -FilePath $out
+            $code = $LASTEXITCODE
+          } catch {
+            ($_ | Out-String) | Add-Content $out
+          }
+          if ($code -ne 0) {
+            Get-Content $out -Tail 80 | ForEach-Object { Write-Output "::error::$_" }
+            exit 1
+          }
+
 
       - name: Upload reference logs
         if: always()

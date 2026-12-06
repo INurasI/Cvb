@@ -59,9 +59,9 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $sdkVersion = '10.0.26100.0'
-          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-          $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-          $msvc = Get-ChildItem -Directory "$vs\VC\Tools\MSVC" | Sort-Object Name -Descending | Select-Object -First 1
+          # The reference uses MSVC 14.44 (Visual Studio 2022 toolset). Newer MSVC needs a newer Clang.
+          $msvc = Get-ChildItem -Directory -Path "$env:ProgramFiles\Microsoft Visual Studio\*\*\VC\Tools\MSVC\14.44.*" -ErrorAction SilentlyContinue | Sort-Object Name -Descending | Select-Object -First 1
+          if (-not $msvc) { throw 'MSVC 14.44.x toolset not found on this runner' }
           $kits = "${env:ProgramFiles(x86)}\Windows Kits\10"
           if (-not (Test-Path "$kits\Include\$sdkVersion")) { throw "Windows SDK $sdkVersion not installed on this runner" }
           $ndk = Join-Path $env:ANDROID_HOME 'ndk\29.0.14206865'

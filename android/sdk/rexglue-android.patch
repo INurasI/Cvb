@@ -197,10 +197,10 @@ index f9583f7..382242b 100644
 +#endif  // REX_PLATFORM_SWITCH || Android arm64
 diff --git a/src/core/filesystem_android.cpp b/src/core/filesystem_android.cpp
 new file mode 100644
-index 0000000..c8f1b79
+index 0000000..523b80a
 --- /dev/null
 +++ b/src/core/filesystem_android.cpp
-@@ -0,0 +1,116 @@
+@@ -0,0 +1,123 @@
 +/**
 + ******************************************************************************
 + * ReXGlue Android port: content:// URIs (Storage Access Framework) as file descriptors.
@@ -211,6 +211,8 @@ index 0000000..c8f1b79
 +#include <rex/filesystem.h>
 +
 +#include <jni.h>
++
++#include <dlfcn.h>
 +
 +#include <string>
 +#include <string_view>
@@ -225,9 +227,14 @@ index 0000000..c8f1b79
 +// ParcelFileDescriptor.detachFd(), so the caller owns it. Returns -1 on any failure.
 +// The application context comes from ActivityThread.currentApplication(), which needs no Activity.
 +int OpenAndroidContentFileDescriptor(const std::string_view uri, const char* mode) {
++  // The NDK does not link JNI_GetCreatedJavaVMs; the ART runtime that hosts the app exports it.
++  using GetCreatedJavaVMsFn = jint (*)(JavaVM**, jsize, jsize*);
++  static const auto get_created_java_vms =
++      reinterpret_cast<GetCreatedJavaVMsFn>(dlsym(RTLD_DEFAULT, "JNI_GetCreatedJavaVMs"));
 +  JavaVM* vm = nullptr;
 +  jsize vm_count = 0;
-+  if (JNI_GetCreatedJavaVMs(&vm, 1, &vm_count) != JNI_OK || vm_count == 0) {
++  if (!get_created_java_vms || get_created_java_vms(&vm, 1, &vm_count) != JNI_OK ||
++      vm_count == 0) {
 +    return -1;
 +  }
 +

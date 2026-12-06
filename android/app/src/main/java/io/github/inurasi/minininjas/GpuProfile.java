@@ -89,26 +89,34 @@ public final class GpuProfile {
 
     /** Short name for the UI, e.g. "MediaTek Helio · Mali-G57 MC2". */
     public String displayName() {
-        StringBuilder b = new StringBuilder();
+        String brand;
         if (socBrand == SocBrand.MEDIATEK_HELIO) {
-            b.append("MediaTek Helio");
+            brand = "MediaTek Helio";
         } else if (socBrand == SocBrand.QUALCOMM) {
-            b.append("Qualcomm");
+            brand = "Qualcomm";
         } else if (socBrand == SocBrand.SAMSUNG_EXYNOS) {
-            b.append("Samsung Exynos");
-        }
-        if (!glRenderer.isEmpty()) {
-            if (b.length() > 0) {
-                b.append(" · ");
-            }
-            b.append(glRenderer);
+            brand = "Samsung Exynos";
         } else {
-            if (b.length() > 0) {
-                b.append(" · ");
-            }
-            b.append(gpuFamily.name());
+            brand = "";
         }
-        return b.length() == 0 ? "Unknown GPU" : b.toString();
+        String gpu;
+        if (!glRenderer.isEmpty()) {
+            gpu = glRenderer;
+        } else if (gpuFamily != GpuFamily.UNKNOWN) {
+            gpu = gpuFamily.name();
+        } else {
+            gpu = "";
+        }
+        if (brand.isEmpty() && gpu.isEmpty()) {
+            return "Unknown GPU";
+        }
+        if (brand.isEmpty()) {
+            return gpu;
+        }
+        if (gpu.isEmpty()) {
+            return brand;
+        }
+        return brand + " · " + gpu;
     }
 
     private static String norm(String s) {

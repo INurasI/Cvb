@@ -158,7 +158,15 @@ Decisions / Решения:
 - [ ] Transfer `default.xex` into a place the CI can read (private release asset) — **owner action** or next step.
 - [x] Android launcher skeleton in `android/` with GPU/SoC classifier, settings model, toml writer, FPS counter, unit tests.
 - [x] GitHub Actions workflow `.github/workflows/android-build.yml` (unit tests + debug APK).
-- [ ] Verify the workflow run (see §7).
+- [x] **CI verified green**: run `47629783232` (branch `arena/eed01942-cvb`, commit `0722a53`):
+      JVM unit tests passed, debug APK built, artifact `mini-ninjas-android-debug` (20 KB) uploaded.
+      Earlier runs `47629565782` and `47629632519` failed and were fixed:
+      1. `android-actions/setup-android@v3` step failed → replaced by the SDK preinstalled on `ubuntu-24.04`.
+      2. `GpuProfile.displayName()` returned `UNKNOWN` instead of `Unknown GPU` → fixed, test passes.
+      3. Added `android/tools/ci_annotate.py`: failing tests/log lines are echoed as GitHub annotations,
+         because job logs and artifacts are not downloadable from the sandbox (blob host blocked).
+- [x] Native-free code: `GpuProfile`, `PortSettings`, `MiniNinjasToml`, `CpuInfo`, `FpsCounter` (pure Java, unit tested).
+- [x] Java syntax checked with `javalang` in the sandbox; full compile and tests run in CI.
 - [ ] ReXGlue codegen job in CI (needs the SDK build; long, ~hours on 2 vCPU → use GitHub large runner or self-hosted).
 - [ ] Android native runtime (OS layer + Vulkan/Plume) — not started.
 - [ ] OpenGL ES renderer — not started.
@@ -182,9 +190,17 @@ Decisions / Решения:
 
 ---
 
+### Blockers right now / Текущие блокеры
+- **B1. default.xex is not in the sandbox.** Drive returns binaries inline (base64); 7.7 MB is too large for the chat.
+  Fix: owner uploads it to a private GitHub Release asset (or any store the CI can read with a token).
+- **B2. Shader package (`minininjas_shaders.dslib`) cannot be downloaded.** Release host blocked. Needed only to run the game.
+- **B3. No device, no NDK in sandbox.** FPS, GPU and thermal results cannot be measured here.
+- **B4. Native runtime not started.** The biggest part: ReXGlue codegen on Linux + Android OS layer + Vulkan (Plume) + OpenGL ES.
+- **B5. CI logs/artifacts not readable from the sandbox.** Work around with annotations (`ci_annotate.py`).
+
 ## 7. Next steps (ordered) / Следующие шаги
 
-1. Verify `android-build.yml` run on GitHub (unit tests + APK). Fix until green.
+1. ~~Verify `android-build.yml` run on GitHub.~~ Done (green).
 2. Owner: upload `default.xex` to a **private** Release asset `default.xex` of this repo (or tell the agent another
    secure method). CI job: check SHA-256 `2747afb1…bdce6`.
 3. CI job: build host tools of ReXGlue SDK (`rexglue-sdk-nx` @ `678f3ff`, patches from mini-ninjas-nx) and run codegen.

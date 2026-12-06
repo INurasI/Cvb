@@ -72,6 +72,14 @@ The owner's requirements (session answers, 2026-12-06):
 - [x] Run `47643368350` **green**: secret present, archive extracted with `MN_Password`, `default.xex` SHA-256 matches `2747afb1…bdce6`. Fix in `f11c8a3`: default tag/asset when the run is a push (inputs are empty there).
 - Note: the password was pasted in chat once. Treat it as exposed; change it if reused.
 
+### 2026-12-06 — session 6 (Android SDK probe, patch)
+- [x] Archive password rotated by the user. CI check `game-data-check` on `6c9056f` (run `47652808364`) **success**: the current `MN_Password` opens the archive and `default.xex` matches.
+- [x] Decision (quality): native runtime = ReXGlue SDK on Vulkan (the SDK has Vulkan; no OpenGL backend exists in the SDK), windowing and input through SDL3 (supports Android). Shader package: fetched from upstream release with SHA-256 check, no re-upload.
+- [x] `android-sdk-probe.yml`: NDK 29.0.14206865, SDK `678f3ff` (no Switch patches) + `android/sdk/rexglue-android.patch` (SHA-256 in `SHA256SUMS`). Configure and build of rexcore, rexfilesystem, rexinput, rexaudio, rexui, rexgpu-xenos, rexruntime for arm64-v8a with Vulkan: **success** on run `47656248598` (commit `29984ff`). The runtime library links, but NOTHING IS RUN yet.
+- Patch contents: `surface_android.h/.cpp` (AndroidNativeWindowSurface); `window_sdl.cpp` takes ANativeWindow from SDL; no X11/Wayland pkg-config for Android; fibers use `fiber_switch.cpp` (AArch64 asm) because bionic has no ucontext; `main_android.h/.cpp` (GetAndroidApiLevel via ro.build.version.sdk); robust mutexes off on Android; no -lpthread/-lrt; `filesystem_android.cpp` (content:// via ContentResolver over JNI, JNI_GetCreatedJavaVMs via dlsym).
+- Tooling notes: workflow push triggers must include `android/sdk/**`; artifacts and logs are not downloadable from the sandbox; read errors via annotations (`probe-errors`, `probe-failed-targets`, `probe-configure`).
+- Not done: game code (generated C++ for the game) is not yet compiled for Android; no Android app glue (SDL Activity, JNI entry into `windowed_app_main_sdl`); no FPS/GPU info UI; no 30/60 FPS or render-scale wiring; no OpenGL backend (needs new work); no device or emulator run of the runtime.
+
 ### 2026-12-06 — session 5 (reference toolchain, shader package)
 - [x] Codegen fixed in `8d07abc` (`[ [` typo gone). Run `47644376711` on `8d07abc`: all steps green (prepare-sdk, build-host, generate).
 - [x] Reference toolchain (MarathonRecomp-Android `323ed5f`) run `47650937597`: success on `windows-2025`. Official LLVM 19.1.7 x64 archive in `C:\LLVM19`, MSVC 14.44.x toolset (MSVC 14.52 needs Clang 22+). Host tools built with `Build-HostTools.ps1`. The 32-bit installer and Chocolatey LLVM are not used.

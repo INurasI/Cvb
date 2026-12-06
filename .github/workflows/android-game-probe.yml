@@ -125,9 +125,10 @@ jobs:
       - name: Compile translated game (keep going, collect errors)
         continue-on-error: true
         run: |
+          set +e
           cmake --build "$RUNNER_TEMP/game-build" -j 4 --target minininjas_recomp minininjas_game -- -k 0 \
             > "$RUNNER_TEMP/game-build.log" 2>&1
-          echo "build finished with status $?"
+          echo "$?" > "$RUNNER_TEMP/game-build.status"
 
       - name: Summarise errors as annotations
         if: always()
@@ -138,5 +139,8 @@ jobs:
           echo "::notice title=game-errors::${errs:-no compiler errors}"
           failed=$(grep -h '^FAILED:' "$RUNNER_TEMP/game-build.log" 2>/dev/null | cut -c1-160 | head -20 | paste -sd'|' | sed 's/|/%0A/g' || true)
           echo "::notice title=game-failed-targets::${failed:-none}"
-          done_count=$(grep -c '^\[[0-9]*/[0-9]*\]' "$RUNNER_TEMP/game-build.log" 2>/dev/null || true)
-          echo "::notice title=game-progress::${done_count:-0} compile steps logged"
+          last=$(grep -h '^\[[0-9]*/[0-9]*\]' "$RUNNER_TEMP/game-build.log" 2>/dev/null | tail -1 | cut -c1-80 || true)
+          st=$(cat "$RUNNER_TEMP/game-build.status" 2>/dev/null || echo missing)
+          echo "::notice title=game-progress::build exit=$st; last step: ${last:-none}"
+          gen=$(find "$RUNNER_TEMP/mnx/generated-perf" -type f 2>/dev/null | wc -l)
+          echo "::notice title=game-generated::generated-perf files: $gen"

@@ -1,0 +1,142 @@
+# Step 3 of the Android port: generate the Mini Ninjas translation (same pinned steps as codegen.yml)
+# and compile it for arm64-v8a against the patched ReXGlue SDK. Game data and generated C++ stay on
+# the runner. Only error lines are reported, as annotations. Nothing game-derived is uploaded.
+
+name: Android game probe
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/android-game-probe.yml'
+      - 'android/game/**'
+      - 'android/sdk/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-game-probe-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    name: Generate translation and compile for android arm64-v8a
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+
+    env:
+      MNX_REPO: https://github.com/infriker/mini-ninjas-nx.git
+      MNX_TAG: v1.0.8
+      MNX_COMMIT: 7c83f0017fd16d79a1ef347b2d08d9243f8bddc9
+      XEX_SHA256: 2747afb17badc9832ca6fbc8d06ddb309b23205410902180b525a5373c8bdce6
+      SDK_REPO: https://github.com/nx-mod/rexglue-sdk-nx.git
+      SDK_COMMIT: 678f3ff20ef4229b2653410da7e8328973b2f081
+      NDK_VERSION: 29.0.14206865
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Check that the password secret is set
+        env:
+          MN_PASSWORD: ${{ secrets.MN_Password }}
+        run: |
+          if [ -z "$MN_PASSWORD" ]; then
+            echo "::error::Secret MN_Password is missing or empty."
+            exit 1
+          fi
+
+      - name: Download and verify game archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MN_PASSWORD: ${{ secrets.MN_Password }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update -q >/dev/null
+          sudo apt-get install -y -q p7zip-full >/dev/null
+          mkdir -p "$RUNNER_TEMP/archive" "$RUNNER_TEMP/game"
+          gh release download game-data-v1 --repo "$GITHUB_REPOSITORY" --pattern default.zip --dir "$RUNNER_TEMP/archive"
+          7z x -bd -y -p"$MN_PASSWORD" -o"$RUNNER_TEMP/game" "$RUNNER_TEMP/archive/default.zip" >/dev/null
+          xex="$(find "$RUNNER_TEMP/game" -type f -name default.xex | head -n1)"
+          test -n "$xex"
+          echo "$XEX_SHA256  $xex" | sha256sum -c -
+          cp "$xex" "$RUNNER_TEMP/default.xex"
+          rm -rf "$RUNNER_TEMP/archive" "$RUNNER_TEMP/game"
+
+      - name: Check out mini-ninjas-nx at the pinned tag
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch "$MNX_TAG" "$MNX_REPO" "$RUNNER_TEMP/mnx"
+          test "$(git -C "$RUNNER_TEMP/mnx" rev-parse HEAD)" = "$MNX_COMMIT"
+
+      - name: Build upstream Docker image
+        run: docker build -t mnx-build -f "$RUNNER_TEMP/mnx/tools/Dockerfile" "$RUNNER_TEMP/mnx"
+
+      - name: Generate translation (host tool, as codegen.yml)
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/mnx/assets/game"
+          cp "$RUNNER_TEMP/default.xex" "$RUNNER_TEMP/mnx/assets/game/default.xex"
+          docker run --rm -v "$RUNNER_TEMP/mnx:/project" -w /project mnx-build bash -c '
+            set -euo pipefail
+            bash scripts/prepare-sdk.sh
+            bash scripts/build-host.sh
+            bash scripts/generate.sh
+          '
+          test -f "$RUNNER_TEMP/mnx/generated-perf/sources.cmake"
+          rm -rf "$RUNNER_TEMP/mnx/assets/game" "$RUNNER_TEMP/default.xex"
+          echo "generated-perf files: $(find "$RUNNER_TEMP/mnx/generated-perf" -type f | wc -l)"
+
+      - name: Install NDK
+        run: |
+          set -euo pipefail
+          SDKMGR="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          (yes || true) | "$SDKMGR" --licenses >/dev/null || true
+          "$SDKMGR" --install "ndk;$NDK_VERSION" >/dev/null
+          echo "NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+
+      - name: Clone ReXGlue SDK at the pinned commit and apply the Android patch
+        run: |
+          set -euo pipefail
+          git clone --no-checkout "$SDK_REPO" "$RUNNER_TEMP/sdk"
+          git -C "$RUNNER_TEMP/sdk" checkout --detach "$SDK_COMMIT"
+          git -C "$RUNNER_TEMP/sdk" submodule update --init --depth 1 --jobs 4 \
+            thirdparty/cli11 thirdparty/libmspack thirdparty/FFmpeg thirdparty/tomlplusplus \
+            thirdparty/simde thirdparty/xxHash thirdparty/spdlog thirdparty/fmt thirdparty/utfcpp \
+            thirdparty/imgui thirdparty/o1heap thirdparty/inja thirdparty/sdl3 \
+            thirdparty/vulkan-headers thirdparty/vulkan-memory-allocator \
+            thirdparty/spirv-headers thirdparty/spirv-tools thirdparty/glslang
+          cd "$GITHUB_WORKSPACE/android/sdk" && sha256sum -c SHA256SUMS
+          git -C "$RUNNER_TEMP/sdk" apply "$GITHUB_WORKSPACE/android/sdk/rexglue-android.patch"
+
+      - name: Configure game for android arm64-v8a
+        run: |
+          set -euo pipefail
+          cmake -S "$GITHUB_WORKSPACE/android/game" -B "$RUNNER_TEMP/game-build" -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$NDK_HOME/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-26 -DANDROID_STL=c++_static \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DREXSDK_DIR="$RUNNER_TEMP/sdk" \
+            -DMINININJAS_SRC_DIR="$RUNNER_TEMP/mnx" \
+            -DMINININJAS_GENERATED_DIR="$RUNNER_TEMP/mnx/generated-perf" \
+            > "$RUNNER_TEMP/configure.log" 2>&1 || { grep -h -A4 'Error' "$RUNNER_TEMP/configure.log" | head -40; exit 1; }
+
+      - name: Compile translated game (keep going, collect errors)
+        continue-on-error: true
+        run: |
+          cmake --build "$RUNNER_TEMP/game-build" -j 4 --target minininjas_recomp minininjas_game -- -k 0 \
+            > "$RUNNER_TEMP/game-build.log" 2>&1
+          echo "build finished with status $?"
+
+      - name: Summarise errors as annotations
+        if: always()
+        run: |
+          # Only compiler diagnostics, unique and shortened. No game data is printed.
+          errs=$(grep -h 'error:' "$RUNNER_TEMP/game-build.log" 2>/dev/null \
+            | sed -e "s|$RUNNER_TEMP/||g" | cut -c1-240 | awk '!seen[$0]++' | head -40 | paste -sd'|' | sed 's/|/%0A/g' || true)
+          echo "::notice title=game-errors::${errs:-no compiler errors}"
+          failed=$(grep -h '^FAILED:' "$RUNNER_TEMP/game-build.log" 2>/dev/null | cut -c1-160 | head -20 | paste -sd'|' | sed 's/|/%0A/g' || true)
+          echo "::notice title=game-failed-targets::${failed:-none}"
+          done_count=$(grep -c '^\[[0-9]*/[0-9]*\]' "$RUNNER_TEMP/game-build.log" 2>/dev/null || true)
+          echo "::notice title=game-progress::${done_count:-0} compile steps logged"

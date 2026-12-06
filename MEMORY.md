@@ -39,7 +39,7 @@ The owner's requirements (session answers, 2026-12-06):
 
 ## 3. Decisions / Решения
 
-- **Licence:** the reference code is GPL-3.0. Copying code makes this project GPL-3.0 too. The repo has **no LICENSE file yet**. Owner choice pending: (a) GPL-3.0 and copy code; (b) re-implement from docs and copy only setting values with attribution. Until decided: settings values and docs only, no copied source.
+- **Licence (decided 2026-12-06):** GPL-3.0, chosen by the owner's instruction "always choose quality". `LICENSE` (official text from GitHub API) and `THIRD_PARTY_NOTICES.md` added. Reference code (MarathonRecomp-Android, mini-ninjas-nx) is GPL-3.0 too, so copying is allowed with attribution per file.
 - **Settings:** `docs/OPTIMIZATIONS.md` (catalogue from the other branch) lists each setting, source, default and status. Imported to this branch.
 - **Launcher:** Java launcher skeleton (`android/`): GPU classification (Adreno/Mali/PowerVR/Helio), CPU info, FPS counter, settings model, `minininjas.toml` writer, unit tests. Imported from branch `arena/eed01942-cvb` (read-only, no branch switch).
 - **CI:** `android-build.yml` runs JVM unit tests and builds a **debug APK of the launcher** as artifact `mini-ninjas-android-debug`. This changes the old rule "no test APKs" (from another project's memory); the owner asked for APK builds through workflows now.
@@ -58,7 +58,7 @@ The owner's requirements (session answers, 2026-12-06):
 - [x] Added `.gitignore` (game data, shaders, APK build output).
 - [x] Added debug APK build + artifact to `android-build.yml`.
 - [x] CI run `47638314818` (commit `e54db58`): unit tests and debug APK build **green**. Artifact `mini-ninjas-android-debug` uploaded.
-- [ ] Owner: decide licence (§3).
+- [x] Licence: GPL-3.0 (`LICENSE`, `THIRD_PARTY_NOTICES.md`).
 - [ ] Owner: upload `default.xex` and shader package to a private place CI can read (not a public release, not git).
 - [ ] Native runtime: codegen job (ReXGlue, mini-ninjas-nx patches), OS layer, Vulkan (Plume), OpenGL ES.
 - [ ] Device tests (Adreno, Mali-G57, Helio, PowerVR). The sandbox cannot run them.

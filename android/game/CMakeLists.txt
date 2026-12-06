@@ -14,6 +14,9 @@ if(NOT ANDROID_ABI STREQUAL "arm64-v8a")
   message(FATAL_ERROR "Only arm64-v8a is supported (got ${ANDROID_ABI})")
 endif()
 
+# The runtime, the GPU plugin and the game all end up in one libmain.so: position-independent code.
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+
 set(REXSDK_DIR "" CACHE PATH "ReXGlue SDK with android/sdk/rexglue-android.patch applied")
 set(MINININJAS_SRC_DIR "" CACHE PATH "mini-ninjas-nx v1.0.8 checkout (src/, shaders/)")
 set(MINININJAS_GENERATED_DIR "" CACHE PATH "Generated translation (sources.cmake, minininjas_init.h)")
@@ -61,3 +64,13 @@ target_link_libraries(minininjas_game PRIVATE rex::runtime)
 rexglue_apply_target_settings(minininjas_game)
 set_source_files_properties("${MINININJAS_SRC_DIR}/src/minininjas_native.cpp" PROPERTIES
   COMPILE_OPTIONS "-fno-strict-aliasing;-ffp-contract=off")
+
+# The executable of the Android app: libmain.so, loaded by SDLActivity (SDL3's default main library).
+# Entry: rexglue_configure_target adds the SDL3 entry point (windowed_app_main_sdl.cpp) and rex_app.cpp.
+add_library(main SHARED
+  "${MINININJAS_SRC_DIR}/src/main.cpp"
+  $<TARGET_OBJECTS:minininjas_recomp>
+  $<TARGET_OBJECTS:minininjas_game>)
+target_include_directories(main PRIVATE "${MINININJAS_GENERATED_DIR}" "${MINININJAS_SRC_DIR}/src")
+target_link_libraries(main PRIVATE rex::runtime rex::ui rexgpu-xenos)
+rexglue_configure_target(main)

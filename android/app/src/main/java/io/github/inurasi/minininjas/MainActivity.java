@@ -140,6 +140,11 @@ public class MainActivity extends Activity {
         save.setOnClickListener(v -> saveSettings());
         root.addView(save);
 
+        Button play = new Button(this);
+        play.setText(R.string.play_button);
+        play.setOnClickListener(v -> launchGame());
+        root.addView(play);
+
         setContentView(scroll);
     }
 
@@ -225,6 +230,16 @@ public class MainActivity extends Activity {
         PortSettings.Renderer r = rendererGroup.getCheckedRadioButtonId() == ID_OPENGL
                 ? PortSettings.Renderer.OPENGL_ES : PortSettings.Renderer.VULKAN;
         return new PortSettings(fps, scale, r, fpsCounterBox.isChecked());
+    }
+
+    private void launchGame() {
+        saveSettings();
+        try {
+            startActivity(new android.content.Intent()
+                    .setClassName(getPackageName(), getPackageName() + ".MiniNinjasActivity"));
+        } catch (android.content.ActivityNotFoundException e) {
+            Toast.makeText(this, getString(R.string.play_failed, e.getMessage()), Toast.LENGTH_LONG).show();
+        }
     }
 
     private void saveSettings() {

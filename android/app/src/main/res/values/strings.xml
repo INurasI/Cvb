@@ -19,6 +19,8 @@
     <string name="show_fps">Show FPS counter</string>
     <string name="recommended_button">Apply recommended</string>
     <string name="save_button">Save minininjas.toml</string>
+    <string name="play_button">Play</string>
+    <string name="play_failed">Cannot start the game: %1$s</string>
     <string name="saved_to">Saved: %1$s</string>
     <string name="save_failed">Could not save: %1$s</string>
     <string name="recommendation_note">Recommendation is based on the GPU tier. It is not a measured FPS result.</string>

@@ -1,0 +1,34 @@
+diff --git a/src/minininjas_app.h b/src/minininjas_app.h
+index 0b7ecb9..7b4d042 100644
+--- a/src/minininjas_app.h
++++ b/src/minininjas_app.h
+@@ -7,6 +7,7 @@
+ #include <rex/runtime.h>
+ #include <rex/memory.h>
+ 
++#include <cstdlib>
+ #include <filesystem>
+ #include <memory>
+ #include <string>
+@@ -62,11 +63,21 @@ class MiniNinjasApp : public rex::ReXApp {
+     REXCVAR_SET(input_service_shortcuts, false);
+     REXCVAR_SET(nfsmw_io_resumen_s, 0);
+     REXCVAR_SET(nfsmw_io_aviso_ms, 0);
++#if !defined(__ANDROID__)
++    // Android uses the SDK's Vulkan GPU plugin (rexgpu-xenos, linked statically); deko3d is Switch-only.
+     if (!config.graphics) config.graphics = minininjas::gpu::CreateGraphicsSystem();
++#endif
+   }
+ 
+   void OnConfigurePaths(rex::PathConfig& paths) override {
+     if (!paths.game_data_root.empty()) return;
++#if defined(__ANDROID__)
++    // Set by MiniNinjasActivity to the app's own game folder (no game files ship in the APK).
++    if (const char* root = std::getenv("MININJAS_GAME_ROOT"); root && *root) {
++      paths.game_data_root = root;
++      return;
++    }
++#endif
+     const auto folder = rex::filesystem::GetExecutableFolder();
+     // Some standalone NRO loaders do not supply argv[0].
+     paths.game_data_root = (folder.empty() ? std::filesystem::path("/switch/mini-ninjas") : folder) / "game";

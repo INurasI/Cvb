@@ -1,8 +1,10 @@
-# Step 3 of the Android port: generate the Mini Ninjas translation (same pinned steps as codegen.yml)
-# and compile it for arm64-v8a against the patched ReXGlue SDK. Game data and generated C++ stay on
-# the runner. Only error lines are reported, as annotations. Nothing game-derived is uploaded.
+# Android port, game build: generate the Mini Ninjas translation (same pinned steps as codegen.yml),
+# build libmain.so for arm64-v8a against the patched ReXGlue SDK, and assemble the debug APK with
+# SDL3's activity (SDL Java taken from the pinned SDK). Game data, generated C++, libmain.so and the
+# APK stay on the runner: they are derived from the game and are NOT uploaded. Only diagnostics are
+# reported, as annotations.
 
-name: Android game probe
+name: Android game build probe
 
 on:
   workflow_dispatch:
@@ -11,6 +13,7 @@ on:
       - '.github/workflows/android-game-probe.yml'
       - 'android/game/**'
       - 'android/sdk/**'
+      - 'android/app/**'
 
 permissions:
   contents: read
@@ -64,11 +67,13 @@ jobs:
           cp "$xex" "$RUNNER_TEMP/default.xex"
           rm -rf "$RUNNER_TEMP/archive" "$RUNNER_TEMP/game"
 
-      - name: Check out mini-ninjas-nx at the pinned tag
+      - name: Check out mini-ninjas-nx at the pinned tag and apply the Android patch
         run: |
           set -euo pipefail
           git clone --depth 1 --branch "$MNX_TAG" "$MNX_REPO" "$RUNNER_TEMP/mnx"
           test "$(git -C "$RUNNER_TEMP/mnx" rev-parse HEAD)" = "$MNX_COMMIT"
+          cd "$GITHUB_WORKSPACE/android/game/patches" && sha256sum -c SHA256SUMS
+          git -C "$RUNNER_TEMP/mnx" apply "$GITHUB_WORKSPACE/android/game/patches/mini-ninjas-nx-android.patch"
 
       - name: Build upstream Docker image
         run: docker build -t mnx-build -f "$RUNNER_TEMP/mnx/tools/Dockerfile" "$RUNNER_TEMP/mnx"
@@ -86,7 +91,7 @@ jobs:
           '
           test -f "$RUNNER_TEMP/mnx/generated-perf/sources.cmake"
           rm -rf "$RUNNER_TEMP/mnx/assets/game" "$RUNNER_TEMP/default.xex"
-          echo "generated-perf files: $(find "$RUNNER_TEMP/mnx/generated-perf" -type f | wc -l)"
+          echo "::notice title=game-generated::generated-perf files: $(find "$RUNNER_TEMP/mnx/generated-perf" -type f | wc -l)"
 
       - name: Install NDK
         run: |
@@ -122,13 +127,61 @@ jobs:
             -DMINININJAS_GENERATED_DIR="$RUNNER_TEMP/mnx/generated-perf" \
             > "$RUNNER_TEMP/configure.log" 2>&1 || { grep -h -A4 'Error' "$RUNNER_TEMP/configure.log" | head -40; exit 1; }
 
-      - name: Compile translated game (keep going, collect errors)
+      - name: Build libmain.so (translated game + runtime + SDL3 entry)
         continue-on-error: true
         run: |
           set +e
-          cmake --build "$RUNNER_TEMP/game-build" -j 4 --target minininjas_recomp minininjas_game -- -k 0 \
+          cmake --build "$RUNNER_TEMP/game-build" -j 4 --target main -- -k 0 \
             > "$RUNNER_TEMP/game-build.log" 2>&1
           echo "$?" > "$RUNNER_TEMP/game-build.status"
+          if [ -f "$RUNNER_TEMP/game-build/libmain.so" ]; then
+            echo "libmain.so built: $(stat -c %s "$RUNNER_TEMP/game-build/libmain.so") bytes"
+          fi
+
+      - name: Assemble the debug APK (libmain.so, SDL3 activity, launcher)
+        if: success()
+        run: |
+          set -euo pipefail
+          SDL_JAVA="$RUNNER_TEMP/sdk/thirdparty/sdl3/android-project/app/src/main/java/org/libsdl/app"
+          test -f "$SDL_JAVA/SDLActivity.java"
+          APP="$GITHUB_WORKSPACE/android/app/src/main"
+          mkdir -p "$APP/java/org/libsdl/app" "$APP/java/io/github/inurasi/minininjas" "$APP/jniLibs/arm64-v8a"
+          cp "$SDL_JAVA"/*.java "$APP/java/org/libsdl/app/"
+          cp "$GITHUB_WORKSPACE/android/game/java/io/github/inurasi/minininjas/MiniNinjasActivity.java" \
+            "$APP/java/io/github/inurasi/minininjas/"
+          cp "$RUNNER_TEMP/game-build/libmain.so" "$APP/jniLibs/arm64-v8a/libmain.so"
+          test -f "$APP/jniLibs/arm64-v8a/libmain.so"
+
+      - name: Set up Java 17
+        if: success()
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle 8.7
+        if: success()
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build debug APK (not uploaded)
+        if: success()
+        working-directory: android
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-34" >/dev/null
+          gradle --no-daemon --console=plain :app:assembleDebug > "$RUNNER_TEMP/gradle.log" 2>&1 || { tail -40 "$RUNNER_TEMP/gradle.log"; exit 1; }
+          apk="$(find app/build/outputs/apk/debug -name '*.apk' | head -n1)"
+          test -n "$apk"
+          echo "APK built: $(stat -c %s "$apk") bytes (not uploaded)"
+
+      - name: Remove game-derived outputs from the runner
+        if: always()
+        run: |
+          APP="$GITHUB_WORKSPACE/android/app/src/main"
+          rm -rf "$APP/jniLibs" "$APP/java/org/libsdl" "$GITHUB_WORKSPACE/android/app/build" || true
+          rm -rf "$RUNNER_TEMP/mnx/generated-perf" "$RUNNER_TEMP/game-build" || true
 
       - name: Summarise errors as annotations
         if: always()
@@ -142,5 +195,3 @@ jobs:
           last=$(grep -h '^\[[0-9]*/[0-9]*\]' "$RUNNER_TEMP/game-build.log" 2>/dev/null | tail -1 | cut -c1-80 || true)
           st=$(cat "$RUNNER_TEMP/game-build.status" 2>/dev/null || echo missing)
           echo "::notice title=game-progress::build exit=$st; last step: ${last:-none}"
-          gen=$(find "$RUNNER_TEMP/mnx/generated-perf" -type f 2>/dev/null | wc -l)
-          echo "::notice title=game-generated::generated-perf files: $gen"

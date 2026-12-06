@@ -18,6 +18,15 @@
             </intent-filter>
         </activity>
 
+        <!-- The game (libmain.so) through SDL3. Launched from the launcher, not from the home screen. -->
+        <activity
+            android:name=".MiniNinjasActivity"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:screenOrientation="sensorLandscape"
+            android:hardwareAccelerated="true"
+            android:configChanges="layoutDirection|locale|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation|fontScale" />
+
     </application>
 
 </manifest>

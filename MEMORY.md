@@ -57,7 +57,7 @@ The owner's requirements (session answers, 2026-12-06):
 - [x] Imported launcher skeleton, tests, `android-build.yml`, `docs/OPTIMIZATIONS.md` from `arena/eed01942-cvb`.
 - [x] Added `.gitignore` (game data, shaders, APK build output).
 - [x] Added debug APK build + artifact to `android-build.yml`.
-- [ ] Check CI run result (see §5).
+- [x] CI run `47638314818` (commit `e54db58`): unit tests and debug APK build **green**. Artifact `mini-ninjas-android-debug` uploaded.
 - [ ] Owner: decide licence (§3).
 - [ ] Owner: upload `default.xex` and shader package to a private place CI can read (not a public release, not git).
 - [ ] Native runtime: codegen job (ReXGlue, mini-ninjas-nx patches), OS layer, Vulkan (Plume), OpenGL ES.
@@ -73,7 +73,7 @@ The owner's requirements (session answers, 2026-12-06):
 
 ## 6. Next steps / Следующие шаги
 
-1. Read the CI result of this push (`gh run list --branch arena/c2bc6c48-cvb`). Fix if red.
+1. Done: CI green (`47638314818`).
 2. Owner decisions: licence (B1), private location for `default.xex` and shader pack (B2).
 3. Codegen job in CI: build ReXGlue SDK host tools and run codegen on `default.xex` (Linux x86-64).
 4. Port the OS layer and Vulkan renderer from the reference method; connect generated code.

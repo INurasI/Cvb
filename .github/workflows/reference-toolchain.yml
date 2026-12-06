@@ -38,11 +38,16 @@ jobs:
           git -C "$env:RUNNER_TEMP\ref" checkout --detach $env:REF_COMMIT
           git -C "$env:RUNNER_TEMP\ref" rev-parse HEAD
 
-      - name: Install LLVM 19.1.7 and NDK 29.0.14206865
+      - name: Install LLVM 19.1.7 (official release) and NDK 29.0.14206865
         shell: pwsh
         run: |
-          choco install llvm --version=19.1.7 -y --no-progress
-          choco install ninja -y --no-progress
+          $ErrorActionPreference = 'Stop'
+          $url = 'https://github.com/llvm/llvm-project/releases/download/llvmorg-19.1.7/LLVM-19.1.7-win32.exe'
+          $installer = "$env:RUNNER_TEMP\LLVM-19.1.7-win32.exe"
+          Invoke-WebRequest -Uri $url -OutFile $installer
+          $p = Start-Process -FilePath $installer -ArgumentList '/S', '/D=C:\LLVM19' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "LLVM installer exit code $($p.ExitCode)" }
+          & C:\LLVM19\bin\clang-cl.exe --version
           & "$env:ANDROID_HOME\cmdline-tools\latest\bin\sdkmanager.bat" --install "ndk;29.0.14206865" "platforms;android-35" | Out-Null
 
       - name: Write android/local.paths.json for the runner
@@ -79,6 +84,23 @@ jobs:
           $code = 1
           try {
             & .\android\scripts\Prepare-Dependencies.ps1 *>&1 | Tee-Object -FilePath $out
+            $code = $LASTEXITCODE
+          } catch {
+            ($_ | Out-String) | Add-Content $out
+          }
+          if ($code -ne 0) {
+            Get-Content $out -Tail 80 | ForEach-Object { Write-Output "::error::$_" }
+            exit 1
+          }
+
+      - name: Build host tools (reference script)
+        shell: pwsh
+        working-directory: ${{ runner.temp }}\ref
+        run: |
+          $out = "$env:RUNNER_TEMP\host-tools.txt"
+          $code = 1
+          try {
+            & .\android\scripts\Build-HostTools.ps1 *>&1 | Tee-Object -FilePath $out
             $code = $LASTEXITCODE
           } catch {
             ($_ | Out-String) | Add-Content $out

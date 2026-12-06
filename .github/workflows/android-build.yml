@@ -1,4 +1,4 @@
-# Android launcher: JVM unit tests and debug APK.
+# Android launcher: JVM unit tests only. No APK is built here (owner rule: no test APKs).
 # The native runtime and game code are not built here yet (see MEMORY.md).
 # Game files (default.xex, ISO, shader packages) are never used or stored by this workflow.
 name: Android build
@@ -23,7 +23,7 @@ concurrency:
 
 jobs:
   build:
-    name: Unit tests and debug APK
+    name: JVM unit tests
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     defaults:
@@ -72,15 +72,6 @@ jobs:
           tail -n 40 "$RUNNER_TEMP/test.log"
           exit $rc
 
-      - name: Build debug APK
-        run: |
-          set +e
-          gradle --no-daemon --console=plain :app:assembleDebug > "$RUNNER_TEMP/build.log" 2>&1
-          rc=$?
-          python3 tools/ci_annotate.py "$RUNNER_TEMP/build.log" ""
-          tail -n 40 "$RUNNER_TEMP/build.log"
-          exit $rc
-
       - name: Upload unit test reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -88,10 +79,3 @@ jobs:
           name: unit-test-reports
           path: android/app/build/reports/tests/
           if-no-files-found: ignore
-
-      - name: Upload debug APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: mini-ninjas-android-debug
-          path: android/app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error

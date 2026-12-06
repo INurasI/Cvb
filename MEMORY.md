@@ -157,7 +157,7 @@ Decisions / Решения:
 - [x] Checked GitHub Release asset host: **blocked** in sandbox → shader package cannot be downloaded here.
 - [ ] Transfer `default.xex` into a place the CI can read (private release asset) — **owner action** or next step.
 - [x] Android launcher skeleton in `android/` with GPU/SoC classifier, settings model, toml writer, FPS counter, unit tests.
-- [x] GitHub Actions workflow `.github/workflows/android-build.yml` (unit tests + debug APK).
+- [x] GitHub Actions workflow `.github/workflows/android-build.yml` (unit tests; APK build removed later by owner rule).
 - [x] **CI verified green**: run `47629783232` (branch `arena/eed01942-cvb`, commit `0722a53`):
       JVM unit tests passed, debug APK built, artifact `mini-ninjas-android-debug` (20 KB) uploaded.
       Earlier runs `47629565782` and `47629632519` failed and were fixed:
@@ -182,6 +182,8 @@ Decisions / Решения:
 
 ## 6. Rules I follow / Правила работы
 
+0. **Owner rule (2026-12-06): never produce test APKs.** CI runs unit tests only. Do not add `assembleDebug`, APK uploads or APK artifacts.
+   Правило владельца: **никогда не делать тестовые APK.** CI — только unit-тесты.
 1. Never commit `default.xex`, ISO, extracted game files, or shader libraries.
 2. Adaptation code: GPL-3.0 (same as MarathonRecomp-Android). Third-party code keeps its license; list it in `THIRD_PARTY_NOTICES.md` when copied.
 3. Do not claim FPS numbers that were not measured on a device. Use "recommended", "target", "untested".
@@ -232,3 +234,11 @@ Decisions / Решения:
   (30 / 60 FPS, масштаб 100/85/75 %, Vulkan/OpenGL, счётчик FPS), генератор `minininjas.toml`, тесты, CI-workflow.
 - Не сделано: нативный рантайм, Vulkan-рендерер на Android, OpenGL ES, замеры FPS на устройствах.
 - Честно: 60 FPS на Mali-G57/Helio **не подтверждён**; замеров не было.
+
+### 2026-12-06 — session 3 (owner: never make test APKs; asked about putting the Google Drive link into YAML)
+- [x] Removed the APK build step and the APK artifact upload from `android-build.yml`. CI runs JVM unit tests only.
+- [x] Deleted earlier test-APK artifacts (`mini-ninjas-android-debug`) from previous CI runs.
+- [x] Answered: a Drive file link is not a credential, but the file is private; the CI runner cannot download it without
+      Google credentials. Recommended path: owner uploads `default.xex` to a private GitHub Release of this repo (CI uses GITHUB_TOKEN).
+      Alternative: a Google service account stored in a GitHub Secret, with the file shared to that account.
+      The raw Drive link must not be hard-coded as a secret or copied into public places.

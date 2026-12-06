@@ -18,13 +18,13 @@ What is in the repository now:
   - options: frame rate **30** (cap 30) or **60** (target 60, uncapped above); render scale **100 / 85 / 75 %**;
     graphics API **Vulkan** (default) or **OpenGL ES** (not implemented yet); FPS counter on/off;
   - writes `minininjas.toml` (`minininjas_fps_limit`, `minininjas_render_scale`, `minininjas_renderer`, `minininjas_show_fps`).
-- `.github/workflows/android-build.yml` — JVM unit tests and a debug APK.
+- `.github/workflows/android-build.yml` — JVM unit tests only. The project owner does not want test APKs, so CI builds none.
 - `docs/OPTIMIZATIONS.md` — tuning settings copied from MarathonRecomp-Android and mini-ninjas-nx, with sources and status.
 
 What is **not** in the repository: game files, ISO, shader packages, the native runtime, the Vulkan
 renderer and the OpenGL ES renderer. The owner's game files stay outside git.
 
-Build the launcher (CI does this automatically): `cd android && gradle :app:testDebugUnitTest :app:assembleDebug`.
+Run the launcher unit tests (CI does this automatically): `cd android && gradle :app:testDebugUnitTest`.
 
 Measured FPS on real devices: **none yet.** Recommended settings are starting points, not results.
 
@@ -42,7 +42,7 @@ Measured FPS on real devices: **none yet.** Recommended settings are starting po
     масштаб рендера **100 / 85 / 75 %**; API **Vulkan** (по умолчанию) или **OpenGL ES** (пока не реализовано);
     счётчик FPS вкл/выкл;
   - сохраняет `minininjas.toml` (`minininjas_fps_limit`, `minininjas_render_scale`, `minininjas_renderer`, `minininjas_show_fps`).
-- `.github/workflows/android-build.yml` — JVM-тесты и debug APK.
+- `.github/workflows/android-build.yml` — только JVM-тесты. Тестовые APK не собираются по требованию владельца.
 - `docs/OPTIMIZATIONS.md` — настройки оптимизации, скопированные из MarathonRecomp-Android и mini-ninjas-nx, с источниками и статусом.
 
 Чего в репозитории **нет**: игровых файлов, ISO, shader-пакетов, нативного рантайма, Vulkan- и OpenGL ES-рендерера.

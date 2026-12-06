@@ -128,7 +128,7 @@ index 0000000..2deaa46
 +}  // namespace ui
 +}  // namespace rex
 diff --git a/src/core/CMakeLists.txt b/src/core/CMakeLists.txt
-index aa8992e..4c0bcf0 100644
+index aa8992e..e76b1f0 100644
 --- a/src/core/CMakeLists.txt
 +++ b/src/core/CMakeLists.txt
 @@ -89,6 +89,15 @@ elseif(REXGLUE_PLATFORM_SWITCH)
@@ -141,7 +141,7 @@ index aa8992e..4c0bcf0 100644
 +    if(NOT ANDROID_ABI STREQUAL "arm64-v8a")
 +        message(FATAL_ERROR "ReXGlue Android currently supports arm64-v8a only (got ${ANDROID_ABI})")
 +    endif()
-+    target_sources(rexcore PRIVATE fiber_switch.cpp main_android.cpp)
++    target_sources(rexcore PRIVATE fiber_switch.cpp main_android.cpp filesystem_android.cpp)
 +endif()
 +
  # Xenos data-format layer (stateless; headers under include/rex/graphics/).
@@ -195,6 +195,128 @@ index f9583f7..382242b 100644
  
 -#endif  // REX_PLATFORM_SWITCH
 +#endif  // REX_PLATFORM_SWITCH || Android arm64
+diff --git a/src/core/filesystem_android.cpp b/src/core/filesystem_android.cpp
+new file mode 100644
+index 0000000..c8f1b79
+--- /dev/null
++++ b/src/core/filesystem_android.cpp
+@@ -0,0 +1,116 @@
++/**
++ ******************************************************************************
++ * ReXGlue Android port: content:// URIs (Storage Access Framework) as file descriptors.
++ * Released under the BSD license - see LICENSE in the root for more details.
++ ******************************************************************************
++ */
++
++#include <rex/filesystem.h>
++
++#include <jni.h>
++
++#include <string>
++#include <string_view>
++
++namespace rex::filesystem {
++
++bool IsAndroidContentUri(const std::string_view source) {
++  return source.starts_with("content://");
++}
++
++// Opens the URI through ContentResolver.openFileDescriptor and gives the descriptor away with
++// ParcelFileDescriptor.detachFd(), so the caller owns it. Returns -1 on any failure.
++// The application context comes from ActivityThread.currentApplication(), which needs no Activity.
++int OpenAndroidContentFileDescriptor(const std::string_view uri, const char* mode) {
++  JavaVM* vm = nullptr;
++  jsize vm_count = 0;
++  if (JNI_GetCreatedJavaVMs(&vm, 1, &vm_count) != JNI_OK || vm_count == 0) {
++    return -1;
++  }
++
++  JNIEnv* env = nullptr;
++  bool attached = false;
++  if (vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK) {
++    if (vm->AttachCurrentThread(&env, nullptr) != JNI_OK) {
++      return -1;
++    }
++    attached = true;
++  }
++
++  int fd = -1;
++  // Each step returns nullptr/0 on failure, and any pending Java exception is cleared.
++  auto fail = [&env]() {
++    if (env->ExceptionCheck()) {
++      env->ExceptionClear();
++    }
++    return -1;
++  };
++
++  jclass activity_thread = env->FindClass("android/app/ActivityThread");
++  if (!activity_thread) {
++    return fail();
++  }
++  jmethodID current_application = env->GetStaticMethodID(
++      activity_thread, "currentApplication", "()Landroid/app/Application;");
++  jobject application =
++      current_application ? env->CallStaticObjectMethod(activity_thread, current_application)
++                          : nullptr;
++  if (!application) {
++    env->DeleteLocalRef(activity_thread);
++    return fail();
++  }
++
++  jclass context_class = env->FindClass("android/content/Context");
++  jmethodID get_resolver = context_class ? env->GetMethodID(
++      context_class, "getContentResolver", "()Landroid/content/ContentResolver;") : nullptr;
++  jobject resolver = get_resolver ? env->CallObjectMethod(application, get_resolver) : nullptr;
++
++  jclass uri_class = env->FindClass("android/net/Uri");
++  jmethodID uri_parse = uri_class ? env->GetStaticMethodID(
++      uri_class, "parse", "(Ljava/lang/String;)Landroid/net/Uri;") : nullptr;
++  std::string uri_string(uri);
++  jstring j_uri = env->NewStringUTF(uri_string.c_str());
++  jobject parsed_uri =
++      (uri_parse && j_uri) ? env->CallStaticObjectMethod(uri_class, uri_parse, j_uri) : nullptr;
++
++  jclass resolver_class = resolver ? env->GetObjectClass(resolver) : nullptr;
++  jmethodID open_fd = resolver_class ? env->GetMethodID(
++      resolver_class, "openFileDescriptor",
++      "(Landroid/net/Uri;Ljava/lang/String;)Landroid/os/ParcelFileDescriptor;") : nullptr;
++  jstring j_mode = env->NewStringUTF(mode);
++  jobject pfd = (open_fd && parsed_uri && j_mode)
++                    ? env->CallObjectMethod(resolver, open_fd, parsed_uri, j_mode)
++                    : nullptr;
++
++  if (pfd) {
++    jclass pfd_class = env->GetObjectClass(pfd);
++    jmethodID detach = pfd_class ? env->GetMethodID(pfd_class, "detachFd", "()I") : nullptr;
++    if (detach) {
++      fd = env->CallIntMethod(pfd, detach);
++    }
++    env->DeleteLocalRef(pfd_class);
++  }
++  if (env->ExceptionCheck()) {
++    env->ExceptionClear();
++    fd = -1;
++  }
++
++  // Release local references in reverse order of creation.
++  env->DeleteLocalRef(pfd);
++  env->DeleteLocalRef(j_mode);
++  env->DeleteLocalRef(resolver_class);
++  env->DeleteLocalRef(parsed_uri);
++  env->DeleteLocalRef(j_uri);
++  env->DeleteLocalRef(uri_class);
++  env->DeleteLocalRef(resolver);
++  env->DeleteLocalRef(context_class);
++  env->DeleteLocalRef(application);
++  env->DeleteLocalRef(activity_thread);
++
++  if (attached) {
++    vm->DetachCurrentThread();
++  }
++  return fd;
++}
++
++}  // namespace rex::filesystem
 diff --git a/src/core/main_android.cpp b/src/core/main_android.cpp
 new file mode 100644
 index 0000000..e2b1e16

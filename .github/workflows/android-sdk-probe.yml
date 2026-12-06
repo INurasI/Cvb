@@ -1,0 +1,90 @@
+# Step 2 of the Android port: configure and compile the ReXGlue runtime (no game code) for
+# arm64-v8a with the Android NDK and Vulkan, to find the platform blockers.
+# Source: nx-mod/rexglue-sdk-nx at the pinned commit used by mini-ninjas-nx v1.0.8 (678f3ff),
+# WITHOUT the Switch-only patches. Only the build log (no game data) is uploaded.
+
+name: Android SDK probe
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/android-sdk-probe.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-sdk-probe-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    name: Configure and build runtime for android arm64-v8a
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+
+    env:
+      SDK_REPO: https://github.com/nx-mod/rexglue-sdk-nx.git
+      SDK_COMMIT: 678f3ff20ef4229b2653410da7e8328973b2f081
+      NDK_VERSION: 29.0.14206865
+      ANDROID_API: android-26
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Install NDK ${{ env.NDK_VERSION }}
+        run: |
+          set -euo pipefail
+          SDKMGR="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMGR" --licenses >/dev/null
+          "$SDKMGR" --install "ndk;$NDK_VERSION" "platforms;android-35" >/dev/null
+          test -f "$ANDROID_HOME/ndk/$NDK_VERSION/build/cmake/android.toolchain.cmake"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+
+      - name: Clone SDK at the pinned commit (no patches)
+        run: |
+          set -euo pipefail
+          git clone --no-checkout "$SDK_REPO" "$RUNNER_TEMP/sdk"
+          git -C "$RUNNER_TEMP/sdk" checkout --detach "$SDK_COMMIT"
+          git -C "$RUNNER_TEMP/sdk" submodule update --init --depth 1 --jobs 4 \
+            thirdparty/cli11 thirdparty/libmspack thirdparty/tomlplusplus \
+            thirdparty/simde thirdparty/xxHash thirdparty/spdlog thirdparty/fmt thirdparty/utfcpp \
+            thirdparty/imgui thirdparty/o1heap thirdparty/inja thirdparty/sdl3 \
+            thirdparty/vulkan-headers thirdparty/vulkan-memory-allocator \
+            thirdparty/spirv-headers thirdparty/spirv-tools thirdparty/glslang
+
+      - name: Configure (cmake, NDK toolchain, Vulkan on)
+        run: |
+          set -euo pipefail
+          cmake -S "$RUNNER_TEMP/sdk" -B "$RUNNER_TEMP/build" -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$NDK_HOME/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM="$ANDROID_API" -DANDROID_STL=c++_static \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DREXGLUE_USE_VULKAN=ON -DREXGLUE_ENABLE_TRACY=OFF -DREXGLUE_ENABLE_PERF_COUNTERS=OFF \
+            2>&1 | tee "$RUNNER_TEMP/configure.log"
+
+      - name: Build runtime targets (keep going, collect all errors)
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          cmake --build "$RUNNER_TEMP/build" -j 4 -- -k 0 \
+            2>&1 | tee "$RUNNER_TEMP/build.log"
+          echo "build_exit=${PIPESTATUS[0]}" | tee -a "$GITHUB_OUTPUT" || true
+
+      - name: Summarise errors as annotations
+        if: always()
+        run: |
+          set -uo pipefail
+          summary=$(grep -E 'error|Error' "$RUNNER_TEMP/configure.log" "$RUNNER_TEMP/build.log" 2>/dev/null | head -60 | paste -sd'|' | sed 's/|/%0A/g')
+          echo "::notice title=probe-summary::${summary:-no errors found}"
+          echo "::notice title=probe-counts::$(grep -c 'error:' "$RUNNER_TEMP/build.log" 2>/dev/null || echo 0) compiler errors, configure lines $(wc -l < "$RUNNER_TEMP/configure.log" 2>/dev/null || echo 0)"
+
+      - name: Upload probe logs (no game data)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-sdk-probe-logs
+          path: ${{ runner.temp }}/*.log
+          retention-days: 7

@@ -232,6 +232,39 @@ index b52bf39..2cdcd55 100644
  #endif
  
  namespace rex {
+diff --git a/src/core/threading_posix.cpp b/src/core/threading_posix.cpp
+index 5d26022..b2d4111 100644
+--- a/src/core/threading_posix.cpp
++++ b/src/core/threading_posix.cpp
+@@ -288,8 +288,9 @@ static sem_t* RexCreateAnonymousSemaphore() {
+ class PosixConditionBase {
+  public:
+   PosixConditionBase() {
+-#if REX_PLATFORM_LINUX
++#if REX_PLATFORM_GNU_LINUX
+     // Use robust mutexes so waits can recover if owner thread terminates.
++    // Bionic (Android) has no robust mutexes: those builds use the std::mutex path below.
+     pthread_mutexattr_t attr;
+     if (pthread_mutexattr_init(&attr) == 0) {
+       if (pthread_mutexattr_setrobust(&attr, PTHREAD_MUTEX_ROBUST) == 0) {
+@@ -328,7 +329,7 @@ class PosixConditionBase {
+         std::this_thread::sleep_for(std::min(remaining, std::chrono::microseconds(100)));
+       }
+     }
+-#elif REX_PLATFORM_LINUX
++#elif REX_PLATFORM_GNU_LINUX
+     auto native_mutex = static_cast<pthread_mutex_t*>(mutex_.native_handle());
+     int lock_result = pthread_mutex_lock(native_mutex);
+     if (lock_result == EOWNERDEAD) {
+@@ -387,7 +388,7 @@ class PosixConditionBase {
+       bool all_locked = true;
+ 
+       for (size_t i = 0; i < handles.size(); ++i) {
+-#if REX_PLATFORM_LINUX
++#if REX_PLATFORM_GNU_LINUX
+         auto native_mutex = static_cast<pthread_mutex_t*>(handles[i]->mutex_.native_handle());
+         int result = pthread_mutex_trylock(native_mutex);
+         if (result == 0 || result == EOWNERDEAD) {
 diff --git a/src/ui/CMakeLists.txt b/src/ui/CMakeLists.txt
 index 71d6931..415bc73 100644
 --- a/src/ui/CMakeLists.txt

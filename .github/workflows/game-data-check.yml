@@ -1,0 +1,79 @@
+# Game data check: downloads the password-protected game archive from a GitHub release
+# of this repository, extracts it with the MN_Password secret, and verifies default.xex
+# by SHA-256. Nothing from the game is uploaded as an artifact or committed.
+#
+# Expected: release asset 'default.zip' (or .7z) in the release tag given as input.
+
+name: Game data check
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag that holds the game archive'
+        required: true
+        default: 'game-data-v1'
+        type: string
+      asset:
+        description: 'Archive file name in that release (zip or 7z)'
+        required: true
+        default: 'default.zip'
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Verify default.xex
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - name: Check that the password secret is set
+        env:
+          MN_PASSWORD: ${{ secrets.MN_Password }}
+        run: |
+          if [ -z "$MN_PASSWORD" ]; then
+            echo "::error::Secret MN_Password is missing or empty in this repository."
+            exit 1
+          fi
+          echo "MN_Password secret is present (value not shown)."
+
+      - name: Download archive from release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          ASSET: ${{ inputs.asset }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/game-archive"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$ASSET" --dir "$RUNNER_TEMP/game-archive"
+          ls -l "$RUNNER_TEMP/game-archive"
+
+      - name: Extract with password
+        env:
+          MN_PASSWORD: ${{ secrets.MN_Password }}
+          ASSET: ${{ inputs.asset }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update -q >/dev/null
+          sudo apt-get install -y -q p7zip-full >/dev/null
+          mkdir -p "$RUNNER_TEMP/game"
+          7z x -bd -y -p"$MN_PASSWORD" -o"$RUNNER_TEMP/game" "$RUNNER_TEMP/game-archive/$ASSET" >/dev/null
+          find "$RUNNER_TEMP/game" -maxdepth 3 -type f | head -20
+
+      - name: Verify default.xex SHA-256
+        env:
+          EXPECTED: 2747afb17badc9832ca6fbc8d06ddb309b23205410902180b525a5373c8bdce6
+        run: |
+          set -euo pipefail
+          xex="$(find "$RUNNER_TEMP/game" -type f -name default.xex | head -n1)"
+          if [ -z "$xex" ]; then
+            echo "::error::default.xex not found in the archive."
+            exit 1
+          fi
+          size="$(stat -c %s "$xex")"
+          echo "default.xex size: $size bytes"
+          echo "$EXPECTED  $xex" | sha256sum -c -
+          echo "default.xex matches the required SHA-256."

@@ -87,10 +87,16 @@ jobs:
       - name: Summarise errors as annotations
         if: always()
         run: |
-          summary=$(cat "$RUNNER_TEMP/configure.log" "$RUNNER_TEMP/build.log" 2>/dev/null | grep -E -A6 'CMake Error|CMake Warning|error' | grep -v '^--$' | head -90 | paste -sd'|' | sed 's/|/%0A/g' || true)
-          echo "::notice title=probe-summary::${summary:-no errors found}"
-          n=$(cat "$RUNNER_TEMP/build.log" 2>/dev/null | grep -c 'error:' || true)
-          echo "::notice title=probe-counts::${n:-0} compiler errors"
+          # Artifacts and job logs are not downloadable from the sandbox; annotations are.
+          # Unique error lines (paths shortened), then the failing targets.
+          errs=$(grep -h 'error:' "$RUNNER_TEMP/build.log" "$RUNNER_TEMP/configure.log" 2>/dev/null \
+            | sed -e "s|$RUNNER_TEMP/||g" -e 's|/home/runner/work/_temp/||g' | cut -c1-260 \
+            | awk '!seen[$0]++' | head -45 | paste -sd'|' | sed 's/|/%0A/g' || true)
+          echo "::notice title=probe-errors::${errs:-no compiler errors}"
+          failed=$(grep -h '^FAILED:' "$RUNNER_TEMP/build.log" 2>/dev/null | cut -c1-200 | head -25 | paste -sd'|' | sed 's/|/%0A/g' || true)
+          echo "::notice title=probe-failed-targets::${failed:-none}"
+          cfg=$(grep -h -A4 'CMake Error' "$RUNNER_TEMP/configure.log" 2>/dev/null | head -30 | paste -sd'|' | sed 's/|/%0A/g' || true)
+          echo "::notice title=probe-configure::${cfg:-configure ok}"
 
       - name: Upload probe logs (no game data)
         if: always()

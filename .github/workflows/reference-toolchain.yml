@@ -38,16 +38,19 @@ jobs:
           git -C "$env:RUNNER_TEMP\ref" checkout --detach $env:REF_COMMIT
           git -C "$env:RUNNER_TEMP\ref" rev-parse HEAD
 
-      - name: Install LLVM 19.1.7 (official release) and NDK 29.0.14206865
+      - name: Install LLVM 19.1.7 x64 (official release) and NDK 29.0.14206865
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $url = 'https://github.com/llvm/llvm-project/releases/download/llvmorg-19.1.7/LLVM-19.1.7-win32.exe'
-          $installer = "$env:RUNNER_TEMP\LLVM-19.1.7-win32.exe"
-          Invoke-WebRequest -Uri $url -OutFile $installer
-          $p = Start-Process -FilePath $installer -ArgumentList '/S', '/D=C:\LLVM19' -Wait -PassThru
-          if ($p.ExitCode -ne 0) { throw "LLVM installer exit code $($p.ExitCode)" }
+          # The win32 installer is a 32-bit build (clang-cl targets i686 by default). The reference
+          # needs an x64 toolchain, so use the official x86_64 Windows archive of the same release.
+          $url = 'https://github.com/llvm/llvm-project/releases/download/llvmorg-19.1.7/clang+llvm-19.1.7-x86_64-pc-windows-msvc.tar.xz'
+          $archive = "$env:RUNNER_TEMP\llvm-19.1.7-x64.tar.xz"
+          Invoke-WebRequest -Uri $url -OutFile $archive
+          New-Item -ItemType Directory -Force C:\LLVM19 | Out-Null
+          tar -xf $archive -C C:\LLVM19 --strip-components=1
           & C:\LLVM19\bin\clang-cl.exe --version
+          & C:\LLVM19\bin\clang-cl.exe -print-target-triple
           & "$env:ANDROID_HOME\cmdline-tools\latest\bin\sdkmanager.bat" --install "ndk;29.0.14206865" "platforms;android-35" | Out-Null
 
       - name: Write android/local.paths.json for the runner

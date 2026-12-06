@@ -1,0 +1,94 @@
+# Mini Ninjas code generation (ReXGlue, Linux x86-64) in CI.
+#
+# Inputs: the password-protected game archive from release 'game-data-v1' (secret MN_Password)
+# and the pinned upstream source mini-ninjas-nx v1.0.8. The steps follow upstream's
+# docs/building.md (prepare-sdk -> build-host -> generate) inside upstream's tools/Dockerfile.
+#
+# Generated C++ is derived from the game and is NOT uploaded as an artifact.
+
+name: Mini Ninjas codegen
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/codegen.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codegen-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  codegen:
+    name: ReXGlue codegen (verified default.xex)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+
+    env:
+      MNX_REPO: https://github.com/infriker/mini-ninjas-nx.git
+      MNX_TAG: v1.0.8
+      MNX_COMMIT: 7c83f0017fd16d79a1ef347b2d08d9243f8bddc9
+      XEX_SHA256: 2747afb17badc9832ca6fbc8d06ddb309b23205410902180b525a5373c8bdce6
+
+    steps:
+      - name: Check that the password secret is set
+        env:
+          MN_PASSWORD: ${{ secrets.MN_Password }}
+        run: |
+          if [ -z "$MN_PASSWORD" ]; then
+            echo "::error::Secret MN_Password is missing or empty."
+            exit 1
+          fi
+
+      - name: Download and verify game archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MN_PASSWORD: ${{ secrets.MN_Password }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update -q >/dev/null
+          sudo apt-get install -y -q p7zip-full >/dev/null
+          mkdir -p "$RUNNER_TEMP/archive" "$RUNNER_TEMP/game"
+          gh release download game-data-v1 --repo "$GITHUB_REPOSITORY" --pattern default.zip --dir "$RUNNER_TEMP/archive"
+          7z x -bd -y -p"$MN_PASSWORD" -o"$RUNNER_TEMP/game" "$RUNNER_TEMP/archive/default.zip" >/dev/null
+          xex="$(find "$RUNNER_TEMP/game" -type f -name default.xex | head -n1)"
+          test -n "$xex"
+          echo "$XEX_SHA256  $xex" | sha256sum -c -
+          cp "$xex" "$RUNNER_TEMP/default.xex"
+          rm -rf "$RUNNER_TEMP/archive"
+
+      - name: Check out mini-ninjas-nx at the pinned tag
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch "$MNX_TAG" "$MNX_REPO" "$RUNNER_TEMP/mnx"
+          commit="$(git -C "$RUNNER_TEMP/mnx" rev-parse HEAD)"
+          echo "mini-ninjas-nx $MNX_TAG = $commit"
+          if [ [ "$commit" != "$MNX_COMMIT" ]; then
+            echo "::error::Tag $MNX_TAG points to $commit, expected $MNX_COMMIT"
+            exit 1
+          fi
+
+      - name: Build upstream Docker image
+        run: docker build -t mnx-build -f "$RUNNER_TEMP/mnx/tools/Dockerfile" "$RUNNER_TEMP/mnx"
+
+      - name: Prepare SDK, build host tool, generate code
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/mnx/assets/game"
+          cp "$RUNNER_TEMP/default.xex" "$RUNNER_TEMP/mnx/assets/game/default.xex"
+          docker run --rm -v "$RUNNER_TEMP/mnx:/project" -w /project mnx-build bash -c '
+            set -euo pipefail
+            bash scripts/prepare-sdk.sh
+            bash scripts/build-host.sh
+            bash scripts/generate.sh
+          '
+          test -d "$RUNNER_TEMP/mnx/generated"
+          echo "generated files: $(find "$RUNNER_TEMP/mnx/generated" -type f | wc -l)"
+          echo "generated-perf files: $(find "$RUNNER_TEMP/mnx/generated-perf" -type f 2>/dev/null | wc -l)"
+
+      - name: Remove game data from the runner
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/game" "$RUNNER_TEMP/default.xex" "$RUNNER_TEMP/mnx/assets/game" || true

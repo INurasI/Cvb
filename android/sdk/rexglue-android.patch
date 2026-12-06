@@ -1,0 +1,100 @@
+diff --git a/include/rex/ui/surface_android.h b/include/rex/ui/surface_android.h
+new file mode 100644
+index 0000000..2deaa46
+--- /dev/null
++++ b/include/rex/ui/surface_android.h
+@@ -0,0 +1,32 @@
++#pragma once
++/**
++ ******************************************************************************
++ * ReXGlue Android port: native window surface for Vulkan (VK_KHR_android_surface).
++ * Released under the BSD license - see LICENSE in the root for more details.
++ ******************************************************************************
++ */
++
++#include <rex/ui/surface.h>
++
++struct ANativeWindow;
++
++namespace rex {
++namespace ui {
++
++// An ANativeWindow* (from the Activity's Surface) presented through
++// VK_KHR_android_surface.
++class AndroidNativeWindowSurface final : public Surface {
++ public:
++  explicit AndroidNativeWindowSurface(ANativeWindow* window) : window_(window) {}
++  TypeIndex GetType() const override { return kTypeIndex_AndroidNativeWindow; }
++  ANativeWindow* window() const { return window_; }
++
++ protected:
++  bool GetSizeImpl(uint32_t& width_out, uint32_t& height_out) const override;
++
++ private:
++  ANativeWindow* window_;
++};
++
++}  // namespace ui
++}  // namespace rex
+diff --git a/src/ui/CMakeLists.txt b/src/ui/CMakeLists.txt
+index 71d6931..415bc73 100644
+--- a/src/ui/CMakeLists.txt
++++ b/src/ui/CMakeLists.txt
+@@ -86,6 +86,11 @@ elseif(APPLE)
+     set(REXUI_PLATFORM_SOURCES
+         surface_mac.cpp
+     )
++elseif(ANDROID)
++    # ANativeWindow surface for VK_KHR_android_surface. Windowing and input come from SDL3.
++    set(REXUI_PLATFORM_SOURCES
++        surface_android.cpp
++    )
+ else()
+     set(REXUI_PLATFORM_SOURCES
+         surface_gnulinux.cpp
+@@ -162,7 +167,8 @@ if(REXGLUE_USE_VULKAN)
+ endif()
+ 
+ # Platform-specific dependencies
+-if(UNIX AND NOT APPLE)
++# Android has no X11/Wayland; its Vulkan surface is ANativeWindow (no pkg-config).
++if(UNIX AND NOT APPLE AND NOT ANDROID)
+     find_package(PkgConfig REQUIRED)
+     pkg_check_modules(X11_XCB REQUIRED x11-xcb)
+     # Required, not optional: vulkan/api.h pulls in <wayland-client.h> on every
+diff --git a/src/ui/surface_android.cpp b/src/ui/surface_android.cpp
+new file mode 100644
+index 0000000..ca3c10a
+--- /dev/null
++++ b/src/ui/surface_android.cpp
+@@ -0,0 +1,30 @@
++/**
++ ******************************************************************************
++ * ReXGlue Android port: native window surface size query.
++ * Released under the BSD license - see LICENSE in the root for more details.
++ ******************************************************************************
++ */
++
++#include <rex/ui/surface_android.h>
++
++#include <android/native_window.h>
++
++namespace rex {
++namespace ui {
++
++bool AndroidNativeWindowSurface::GetSizeImpl(uint32_t& width_out, uint32_t& height_out) const {
++  if (!window_) {
++    return false;
++  }
++  const int32_t w = ANativeWindow_getWidth(window_);
++  const int32_t h = ANativeWindow_getHeight(window_);
++  if (w <= 0 || h <= 0) {
++    return false;
++  }
++  width_out = uint32_t(w);
++  height_out = uint32_t(h);
++  return true;
++}
++
++}  // namespace ui
++}  // namespace rex

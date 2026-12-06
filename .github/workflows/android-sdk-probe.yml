@@ -1,7 +1,8 @@
 # Step 2 of the Android port: configure and compile the ReXGlue runtime (no game code) for
 # arm64-v8a with the Android NDK and Vulkan, to find the platform blockers.
 # Source: nx-mod/rexglue-sdk-nx at the pinned commit used by mini-ninjas-nx v1.0.8 (678f3ff),
-# WITHOUT the Switch-only patches. Only the build log (no game data) is uploaded.
+# WITHOUT the Switch-only patches, plus android/sdk/rexglue-android.patch (Android surface and CMake).
+# Only the build log (no game data) is uploaded.
 
 name: Android SDK probe
 
@@ -55,6 +56,14 @@ jobs:
             thirdparty/imgui thirdparty/o1heap thirdparty/inja thirdparty/sdl3 \
             thirdparty/vulkan-headers thirdparty/vulkan-memory-allocator \
             thirdparty/spirv-headers thirdparty/spirv-tools thirdparty/glslang
+
+      - name: Apply Android patch to the SDK
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE/android/sdk"
+          sha256sum -c SHA256SUMS
+          git -C "$RUNNER_TEMP/sdk" apply --check "$GITHUB_WORKSPACE/android/sdk/rexglue-android.patch"
+          git -C "$RUNNER_TEMP/sdk" apply "$GITHUB_WORKSPACE/android/sdk/rexglue-android.patch"
 
       - name: Configure (cmake, NDK toolchain, Vulkan on)
         run: |

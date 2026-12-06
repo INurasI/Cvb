@@ -243,3 +243,10 @@ Decisions / Решения:
       Google credentials. Recommended path: owner uploads `default.xex` to a private GitHub Release of this repo (CI uses GITHUB_TOKEN).
       Alternative: a Google service account stored in a GitHub Secret, with the file shared to that account.
       The raw Drive link must not be hard-coded as a secret or copied into public places.
+
+### 2026-12-06 — session 4 (owner: "I wrote the rules, I may change them")
+- [x] Checked repository visibility: **`INurasI/Cvb` is PUBLIC** (`isPrivate = false`).
+- [x] Correction to session 3 advice: a GitHub Release asset in a PUBLIC repo is downloadable by anyone. A "private release" is only private if the repository itself is private, or the asset lives in a separate private repository.
+- [x] The "no game files in git" rule is the agent's own rule (this file §6, `.gitignore`), not a rule from the task. The owner may change it. Any change needs explicit owner instruction. Even then, git history keeps a pushed file after deletion.
+- [ ] Owner decision needed: (a) make this repo private, (b) keep it public and use a separate private repo or Drive service account for `default.xex`.
+- Unchanged blocker: `default.xex` cannot be transferred into the sandbox (connector returns base64 inline; 7.7 MB is too large).

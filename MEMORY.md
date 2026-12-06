@@ -44,8 +44,8 @@ other projects instead of inventing new ones.
 - [x] `bash -n` and `shellcheck` on `emulator-precheck.sh`: clean.
 - [x] YAML of the workflow parses; triggers `workflow_dispatch` and `push`; steps listed.
 - [x] Reference action inputs read from `ReactiveCircus/android-emulator-runner` `action.yml` (via GitHub API).
-- [ ] Real emulator boot: **not possible in the sandbox** — no `/dev/kvm`, 2 vCPU, no Android SDK. Only GitHub-hosted runs can prove it.
-- [ ] Push and first run on GitHub — see §6.
+- [ ] Real emulator boot in the sandbox: **not possible** — no `/dev/kvm`, 2 vCPU, no Android SDK.
+- [x] First run on GitHub (boot-only, no APK): run `47636810161`, conclusion **success**. Emulator step 62 s, artifact `emulator-precheck-logs` ~300 KB (script reached the log stage). Logs themselves are not downloadable from the sandbox (results-receiver host blocked), so the summary text was not read.
 
 ## 5. Constraints / Ограничения (facts, not self-imposed rules)
 
@@ -57,7 +57,7 @@ other projects instead of inventing new ones.
 
 ## 6. Next steps / Следующие шаги
 
-1. Push this branch. The `push` trigger starts a boot-only run (no APK). Check the run: `gh run list --branch arena/c2bc6c48-cvb`. Read job annotations with `gh run view <id> --log-failed` if it fails.
+1. Done: boot-only run `47636810161` is green.
 2. Owner: choose the APK and its source:
    - an https URL (e.g. GitHub Release asset of this repo, or any link the runner can reach), plus optionally its SHA-256; or
    - a path inside the repo (only for small, non-sensitive APKs).
@@ -72,4 +72,5 @@ other projects instead of inventing new ones.
 - [x] Searched Google Drive for APK/ISO: 20 APK, 0 ISO. APK IDs are not stored in the repo.
 - [x] Took the approach from `reactivecircus/android-emulator-runner` (KVM + `emulator-options` from its README).
 - [x] Added workflow, pre-check script and this memory file. Syntax checked (YAML, bash, shellcheck).
-- [ ] Push, first run on GitHub, owner picks APK.
+- [x] Pushed `5c142d1`; first GitHub run `47636810161` green (boot-only).
+- [ ] Owner picks the APK and its source (URL or repo path).

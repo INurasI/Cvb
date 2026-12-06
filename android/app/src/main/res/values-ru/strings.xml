@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Mini Ninjas Android</string>
+    <string name="title">Mini Ninjas Android — лаунчер</string>
+    <string name="section_device">Устройство</string>
+    <string name="device_probe_button">Определить GPU и CPU</string>
+    <string name="device_probing">Определяю GPU…</string>
+    <string name="device_unknown">Ещё не определено</string>
+    <string name="section_fps">Частота кадров</string>
+    <string name="fps_30">30 FPS (ограничение 30)</string>
+    <string name="fps_60">60 FPS (цель 60, выше — без ограничения)</string>
+    <string name="section_scale">Масштаб рендера</string>
+    <string name="scale_100">100 %</string>
+    <string name="scale_85">85 %</string>
+    <string name="scale_75">75 %</string>
+    <string name="section_renderer">Графический API</string>
+    <string name="renderer_vulkan">Vulkan (по умолчанию)</string>
+    <string name="renderer_opengl">OpenGL ES (пока не реализовано)</string>
+    <string name="show_fps">Показывать счётчик FPS</string>
+    <string name="recommended_button">Применить рекомендуемое</string>
+    <string name="save_button">Сохранить minininjas.toml</string>
+    <string name="saved_to">Сохранено: %1$s</string>
+    <string name="save_failed">Не удалось сохранить: %1$s</string>
+    <string name="recommendation_note">Рекомендация основана на классе GPU. Это не измеренный FPS.</string>
+</resources>

@@ -67,6 +67,7 @@ The owner's requirements (session answers, 2026-12-06):
 - [x] Owner shared `default.zip` (7 710 873 bytes, application/zip) on Drive. Metadata only was read. Drive is not used by CI.
 - [x] Added `.github/workflows/game-data-check.yml`: checks secret `MN_Password`, downloads the release asset, extracts with 7z, verifies `default.xex` SHA-256. Never prints the password or the game file; never uploads it as artifact.
 - [ ] Run `47641211054`: failed at "Secret MN_Password is missing or empty" — the Actions run cannot see the secret. Owner to check it is a repository secret (Settings → Secrets and variables → Actions → Repository secrets), not an environment or Codespaces secret.
+- [x] Run `47642869131` (after the owner added `MN_Password` to the repository): secret check **passed**. Download step fails because release `game-data-v1` does not exist yet.
 - [ ] Owner to create release `game-data-v1` with the archive (no release exists yet).
 - Note: the password was pasted in chat once. Treat it as exposed; change it if reused.
 

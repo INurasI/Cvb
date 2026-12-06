@@ -1,5 +1,5 @@
 diff --git a/src/minininjas_app.h b/src/minininjas_app.h
-index 0b7ecb9..7b4d042 100644
+index 0b7ecb9..a327088 100644
 --- a/src/minininjas_app.h
 +++ b/src/minininjas_app.h
 @@ -7,6 +7,7 @@
@@ -10,7 +10,18 @@ index 0b7ecb9..7b4d042 100644
  #include <filesystem>
  #include <memory>
  #include <string>
-@@ -62,11 +63,21 @@ class MiniNinjasApp : public rex::ReXApp {
+@@ -35,7 +36,10 @@ class MiniNinjasApp : public rex::ReXApp {
+   }
+ 
+  protected:
++#if !defined(__ANDROID__)
++  // The pinned SDK's Android build has no built-in overlays hook (it comes from the Switch patch set).
+   bool EnableBuiltinOverlays() const override { return false; }
++#endif
+ 
+ #if MINININJAS_PGO_RECORD
+   void OnWindowFocusChanged(bool focused) override {
+@@ -62,11 +66,21 @@ class MiniNinjasApp : public rex::ReXApp {
      REXCVAR_SET(input_service_shortcuts, false);
      REXCVAR_SET(nfsmw_io_resumen_s, 0);
      REXCVAR_SET(nfsmw_io_aviso_ms, 0);

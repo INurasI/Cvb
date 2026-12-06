@@ -180,7 +180,8 @@ jobs:
         if: always()
         run: |
           APP="$GITHUB_WORKSPACE/android/app/src/main"
-          rm -rf "$APP/jniLibs" "$APP/java/org/libsdl" "$GITHUB_WORKSPACE/android/app/build" || true
+          rm -rf "$APP/jniLibs" "$APP/java/org/libsdl" "$APP/java/io/github/inurasi/minininjas/MiniNinjasActivity.java" \
+            "$GITHUB_WORKSPACE/android/app/build" || true
           rm -rf "$RUNNER_TEMP/mnx/generated-perf" "$RUNNER_TEMP/game-build" || true
 
       - name: Summarise errors as annotations

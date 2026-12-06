@@ -127,6 +127,26 @@ index 0000000..2deaa46
 +
 +}  // namespace ui
 +}  // namespace rex
+diff --git a/include/rex/ui/windowed_app.h b/include/rex/ui/windowed_app.h
+index 50638d6..f348461 100644
+--- a/include/rex/ui/windowed_app.h
++++ b/include/rex/ui/windowed_app.h
+@@ -158,6 +158,15 @@ class WindowedApp {
+     return it != creators_->end() ? it->second : nullptr;
+   }
+ 
++  // The creator of the library's application: the entry point runs the single app the library
++  // registered (REX_DEFINE_APP). Returns nullptr when there is none or more than one.
++  static Creator GetSoleCreator() {
++    if (!creators_ || creators_->size() != 1) {
++      return nullptr;
++    }
++    return creators_->begin()->second;
++  }
++
+  private:
+   static std::unordered_map<std::string, Creator>* creators_;
+ #endif  // XE_UI_WINDOWED_APPS_IN_LIBRARY
 diff --git a/src/core/CMakeLists.txt b/src/core/CMakeLists.txt
 index aa8992e..e76b1f0 100644
 --- a/src/core/CMakeLists.txt
@@ -536,3 +556,41 @@ index 2251429..8ad8768 100644
  #else
    SDL_PropertiesID props = SDL_GetWindowProperties(sdl_window_);
    if (allowed_types & Surface::kTypeFlag_WaylandSurface) {
+diff --git a/src/ui/windowed_app_main_sdl.cpp b/src/ui/windowed_app_main_sdl.cpp
+index 77bb1dc..330d4f6 100644
+--- a/src/ui/windowed_app_main_sdl.cpp
++++ b/src/ui/windowed_app_main_sdl.cpp
+@@ -55,7 +55,16 @@ int RunWindowedApp(int argc, char** argv) {
+     }
+ #endif
+ 
+-    std::unique_ptr<rex::ui::WindowedApp> app = rex::ui::GetWindowedAppCreator()(app_context);
++  #if XE_UI_WINDOWED_APPS_IN_LIBRARY
++  // Android: the app is a library (libmain.so) that registers its creator (REX_DEFINE_APP).
++  rex::ui::WindowedApp::Creator creator = rex::ui::WindowedApp::GetSoleCreator();
++#else
++  rex::ui::WindowedApp::Creator creator = rex::ui::GetWindowedAppCreator();
++#endif
++  if (!creator) {
++    return EXIT_FAILURE;
++  }
++  std::unique_ptr<rex::ui::WindowedApp> app = creator(app_context);
+ 
+     // Match remaining positional args to the app's expected options.
+     const auto& option_names = app->GetPositionalOptions();
+@@ -126,8 +135,15 @@ int WINAPI wWinMain(HINSTANCE hinstance, HINSTANCE hinstance_prev, LPWSTR comman
+ 
+ #else
+ 
++#if REX_PLATFORM_ANDROID
++// SDLActivity (SDL3's Java side) starts the app by calling SDL_main from the app library.
++extern "C" __attribute__((visibility("default"))) int SDL_main(int argc, char* argv[]) {
++  return RunWindowedApp(argc, argv);
++}
++#else
+ int main(int argc, char* argv[]) {
+   return RunWindowedApp(argc, argv);
+ }
++#endif
+ 
+ #endif

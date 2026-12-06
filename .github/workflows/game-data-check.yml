@@ -4,6 +4,8 @@
 #
 # Expected: release asset 'default.zip' (or .7z) in the release tag given as input.
 
+# Re-verified after the archive password rotation (2026-12-06): secret must open the archive.
+
 name: Game data check
 
 on:

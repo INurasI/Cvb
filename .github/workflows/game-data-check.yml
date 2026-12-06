@@ -81,3 +81,4 @@ jobs:
           echo "$EXPECTED  $xex" | sha256sum -c -
           echo "default.xex matches the required SHA-256."
 # Secret check re-run marker: 2026-12-06T11:02:06Z
+# Secret check re-run marker 2: 2026-12-06T11:15:52Z

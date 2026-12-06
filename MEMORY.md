@@ -198,7 +198,7 @@ Decisions / Решения:
 - [x] `MiniNinjasToml` now writes the copied tuning defaults (worker wait, local regs, thread pinning, caches,
       ADPF, render-pass optimisations, prerotation, Mali workarounds = auto). Experimental switches stay off.
 - [x] Test `tuningDefaultsMatchReferenceDefaults` added.
-- [ ] CI run for this change (see §5 once recorded).
+- [x] CI green for this change: run `47630768828` (commit `f36179c`), unit tests and debug APK passed.
 - Not copied on purpose: deko3d-only keys (`deko_partial_submit_draws`, `deko_msaa_minimo_pitch_muestras`).
 
 ### Blockers right now / Текущие блокеры

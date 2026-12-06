@@ -106,7 +106,12 @@ jobs:
             ($_ | Out-String) | Add-Content $out
           }
           if ($code -ne 0) {
-            Get-Content $out -Tail 80 | ForEach-Object { Write-Output "::error::$_" }
+            Get-Content $out -Tail 40 | ForEach-Object { Write-Output "::error::$_" }
+            $log = "$env:RUNNER_TEMP\ref\out\logs\host-tools-build.log"
+            if (Test-Path $log) {
+              Write-Output "::error::--- host-tools-build.log (tail) ---"
+              Get-Content $log -Tail 120 | ForEach-Object { Write-Output "::error::$_" }
+            }
             exit 1
           }
 
